@@ -33,6 +33,13 @@ export async function importExternalSessions(ports: ImportPorts, project: Projec
 function upsertDiscovered(ports: ImportPorts, project: Project, found: DiscoveredSession | ExternalSession): boolean {
   if (ports.sessionStore.isHidden(found.agentSessionId)) return false
   const existing = ports.sessionStore.findByAgentSessionId(found.agentSessionId)
+  if ((found as Partial<ExternalSession>).archived) {
+    if (!existing || existing.archived) return false
+    existing.archived = true
+    existing.archivedAt = Date.now()
+    ports.sessionStore.upsertSession(existing)
+    return true
+  }
   if (existing) {
     const nextTitle = found.renamed || !existing.customTitle ? found.title : existing.title
     const lastActiveAt = Math.max(existing.lastActiveAt, found.lastActiveAt)
