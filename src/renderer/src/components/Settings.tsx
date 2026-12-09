@@ -66,7 +66,7 @@ export function Settings() {
   const ensureSupportedModels = useStore((s) => s.ensureSupportedModels)
   useEffect(() => {
     if (!open) return
-    void loadEngineAuth()
+    void loadEngineAuth('read')
     void ensureSupportedModels()
   }, [open, loadEngineAuth, ensureSupportedModels])
 

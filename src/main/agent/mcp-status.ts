@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { query, type Options, type PermissionResult } from '@anthropic-ai/claude-agent-sdk'
 import type { McpServerConfig, McpServerStatus } from '@shared/protocol'
-import { resolveClaudeBinary, sdkSpawnEnv } from './env'
+import { makeClaudeSpawn, resolveClaudeBinary, sdkSpawnEnv } from './env'
 import { logger } from '../platform/logger'
 
 const log = logger('agent/mcp')
@@ -31,6 +31,7 @@ async function runProbe(servers: Probe[], cwd: string, timeoutMs: number): Promi
         persistSession: false,
         abortController: abort,
         pathToClaudeCodeExecutable: resolveClaudeBinary(),
+        spawnClaudeCodeProcess: makeClaudeSpawn(),
         env: sdkSpawnEnv(undefined, 'mcp-status'),
         settingSources: [],
         strictMcpConfig: true,

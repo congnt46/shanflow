@@ -12,6 +12,7 @@ import { workspaceAt } from '../../session-nav'
 import { PaletteIcon } from './icons'
 import type { Row } from './commandRows'
 import { openRevealed } from '../sidebar/revealSession'
+import { linkFolders } from '../lib/openFile'
 
 type AppState = ReturnType<typeof useStore.getState>
 
@@ -69,7 +70,7 @@ export function fileRow(s: AppState, path: string, projectPath: string | undefin
     nameClass: gitClass(mark),
     tip: mark ? gitTip(mark) : undefined,
     icon: <PaletteIcon name="file" />,
-    run: () => s.glanceFile(abs)
+    run: () => void linkFolders.kindOf(abs).then((k) => (k === 'dir' ? linkFolders.reveal(abs) : s.glanceFile(abs)))
   }
 }
 

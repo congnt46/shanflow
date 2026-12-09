@@ -51,7 +51,7 @@ export function NewSession() {
   }, [ensureSupportedModels])
   const loadEngineAuth = useStore((s) => s.loadEngineAuth)
   useEffect(() => {
-    void loadEngineAuth()
+    void loadEngineAuth('read')
   }, [loadEngineAuth])
   useEngineRecheck(false)
   const whereRef = useRef<HTMLDivElement>(null)

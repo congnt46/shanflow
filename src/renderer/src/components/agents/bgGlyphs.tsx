@@ -47,6 +47,14 @@ export function CommandGlyph() {
   )
 }
 
+function PromptGlyph() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5}>
+      <path d="M3 4l4 4-4 4M8 12h5" />
+    </svg>
+  )
+}
+
 function WorkflowGlyph() {
   return (
     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5}>
@@ -70,7 +78,7 @@ function MonitorGlyph() {
 export function SpeciesMark({ kind }: { kind: TaskKind }) {
   switch (kind) {
     case 'command':
-      return <span className="sig">$</span>
+      return <PromptGlyph />
     case 'monitor':
       return <MonitorGlyph />
     case 'workflow':

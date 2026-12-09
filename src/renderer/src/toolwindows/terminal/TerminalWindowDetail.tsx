@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { lazy, Suspense, useState } from 'react'
 import type { SmartRunView, TerminalInfo } from '@shared/protocol'
-import { TermStopButton, TermTitle } from '../../components/dock/terminal/TermTitle'
+import { TermTitle } from '../../components/dock/terminal/TermTitle'
 import { TermViewActions } from '../../components/dock/terminal/TermViewActions'
 import { disposeHost } from '../../components/dock/terminal/termHosts'
 import { SmartRunMark } from '../../components/smartrun/SmartRunRowView'
@@ -40,7 +40,7 @@ function ShellDetail({ info }: { info: TerminalInfo }): React.JSX.Element {
     <div className={`tw-detail term-detail${info.exit ? ' exited' : ''}`}>
       <ItemHead
         buttons={
-          info.exit ? (
+          info.exit && (
             <HeadButton
               label="Remove"
               last
@@ -51,8 +51,6 @@ function ShellDetail({ info }: { info: TerminalInfo }): React.JSX.Element {
             >
               {HEAD_MARK.trash}
             </HeadButton>
-          ) : (
-            <TermStopButton terminalId={info.terminalId} last />
           )
         }
       >

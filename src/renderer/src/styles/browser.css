@@ -43,8 +43,43 @@ body.panel-dragging .brw-host webview {
 .brw-hole :is(.ladder-head, .bw-list, .bw-addr, .bw-ctl, .bw-say) {
   pointer-events: auto;
 }
+.ladder-float.brw-hole,
+.ladder-popover.brw-hole {
+  background: transparent;
+  pointer-events: none;
+}
+.ladder-float.brw-hole > .ladder-head,
+.ladder-popover.brw-hole > .ladder-head {
+  background: var(--surface);
+}
+.brw-hole :is(.pop-grip, .float-edge) {
+  pointer-events: auto;
+}
+.brw-host[data-layer='float'] {
+  z-index: calc(var(--ladder-z-panel, 81) - 1);
+}
+.brw-host[data-layer='popover'] {
+  z-index: calc(var(--ladder-z-scrim, 91) + 1);
+}
+.ladder-popover.brw {
+  z-index: calc(var(--ladder-z-scrim, 91) + 2);
+  width: min(1100px, 84%);
+  height: min(760px, 84%);
+  max-height: none;
+}
+
 .brw .ladder-body {
   margin-top: 0;
+}
+.brw .ladder-head {
+  container: brw-head / inline-size;
+  position: relative;
+  z-index: 1;
+}
+@container brw-head (max-width: 359px) {
+  .brw .back-btn .bk-txt {
+    display: none;
+  }
 }
 .bw-title {
   min-width: 0;

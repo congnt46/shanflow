@@ -18,6 +18,7 @@ export type RemoteSyncReason =
   | 'chatgpt-sign-in'
   | 'policy-disabled'
   | 'codex-unavailable'
+  | 'command-refused'
 
 export type RemoteSyncView = 'resumed' | 'fresh'
 

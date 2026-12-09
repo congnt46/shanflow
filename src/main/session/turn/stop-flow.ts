@@ -37,7 +37,7 @@ export class StopFlow {
 
   public async interrupt(sessionId: string, opts?: { unsend?: boolean }): Promise<void> {
     const { registry, warmPark, idlePark } = this.parts
-    idlePark.clearIdleDefer(sessionId)
+    idlePark.clearIdleTimer(sessionId)
     const active = registry.liveRun(sessionId)
     const run = active ?? warmPark.parkedRun(sessionId)
     if (!run) return this.settleOrphan(sessionId)

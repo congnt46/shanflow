@@ -6,6 +6,8 @@ import { CLOSED_ASIDES, findAside } from '../../store/aside-model'
 import { trace } from '../lib/trace'
 import { PlacementShell } from '../lib/placement/PlacementShell'
 import type { PlacementMode } from '../lib/placement/mode'
+import { useItemSwitcher } from '../lib/placement/ItemSwitcher'
+import { PlusGlyph } from './asideGlyphs'
 import { ASIDE_MODES, type AsidePlacement } from '../../store/slices/aside-placement'
 import { useAsideHead } from './AsideHead'
 import { AsideList } from './AsideList'
@@ -55,7 +57,22 @@ export function AsidesPanel({ sessionId, placement }: { sessionId: string; place
   const page = shownPage(st)
   const aside = page.at === 'aside' ? findAside(st, page.id) : undefined
   const empty = page.at === 'new' && st.loaded && !st.list.length
-  const head = useAsideHead(page.at !== 'list' && !empty, aside)
+  const inAside = page.at !== 'list' && !empty
+  const head = useAsideHead(inAside, aside)
+  const openNewAside = useStore((s) => s.openNewAside)
+  const sw = useItemSwitcher(head.title, inAside, {
+    rows: '.a-row, .ax-new',
+    current: '.a-row.cur',
+    body: () => (
+      <>
+        <AsideList sessionId={sessionId} list={st.list} from={aside?.id} menu />
+        <button type="button" className="ax-new" onClick={openNewAside}>
+          <PlusGlyph />
+          New side chat
+        </button>
+      </>
+    )
+  })
   const onPlacement = (p: PlacementMode): void => {
     if (!(ASIDE_MODES as PlacementMode[]).includes(p)) return
     log('aside-placement', { placement: p })
@@ -73,7 +90,7 @@ export function AsidesPanel({ sessionId, placement }: { sessionId: string; place
       draggable
       resizable
       label="Side chats"
-      title={head.title}
+      title={sw.title}
       meta={head.meta}
       actions={head.actions}
       backTitle="All side chats"
@@ -88,6 +105,7 @@ export function AsidesPanel({ sessionId, placement }: { sessionId: string; place
       {empty && <AsideEmpty />}
       {page.at !== 'list' && !empty && <AsideConversation sessionId={sessionId} aside={aside} />}
       {page.at !== 'list' && <AsideFoot sessionId={sessionId} aside={aside} quote={page.quote} />}
+      {sw.menu}
     </PlacementShell>
   )
 }

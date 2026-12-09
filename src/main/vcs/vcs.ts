@@ -86,10 +86,22 @@ export async function probe(cwd: string): Promise<VcsState> {
   return { git: true, remote, gh, branch, unpushed, head }
 }
 
+async function renameSources(cwd: string, paths: string[]): Promise<string[]> {
+  const wanted = new Set(paths)
+  const fields = (await git(cwd, ['diff', '--cached', '--name-status', '-M', '-z']).catch(() => '')).split('\0')
+  const sources: string[] = []
+  for (let i = 0; i < fields.length; ) {
+    const status = fields[i] ?? ''
+    if (status.startsWith('R') && wanted.has(fields[i + 2] ?? '')) sources.push(fields[i + 1] ?? '')
+    i += status.startsWith('R') || status.startsWith('C') ? 3 : 2
+  }
+  return sources
+}
+
 export async function commit(cwd: string, paths: string[], message: string): Promise<void> {
   if (paths.length === 0) throw new Error('No files selected to commit')
   await git(cwd, ['add', '--', ...paths])
-  await git(cwd, ['commit', '-m', message, '--', ...paths])
+  await git(cwd, ['commit', '-m', message, '--', ...paths, ...(await renameSources(cwd, paths))])
 }
 
 export async function track(cwd: string, paths: string[]): Promise<void> {
@@ -106,11 +118,13 @@ async function headExists(cwd: string): Promise<boolean> {
   }
 }
 
-export async function commitPicks(cwd: string, picks: ChangePick[], message: string): Promise<void> {
-  if (picks.length === 0) throw new Error('No files selected to commit')
-  if (picks.every((p) => p.changes === 'all')) {
-    return commit(cwd, picks.map((p) => p.path), message)
+export async function commitPicks(cwd: string, chosen: ChangePick[], message: string): Promise<void> {
+  if (chosen.length === 0) throw new Error('No files selected to commit')
+  if (chosen.every((p) => p.changes === 'all')) {
+    return commit(cwd, chosen.map((p) => p.path), message)
   }
+  const sources = await renameSources(cwd, chosen.map((p) => p.path))
+  const picks = [...chosen, ...sources.map((path): ChangePick => ({ path, changes: 'all' }))]
   const baseRef = (await headExists(cwd)) ? (await git(cwd, ['rev-parse', 'HEAD'])).trim() : null
   const scratch = mkdtempSync(join(tmpdir(), 'ccc-stage-'))
   const indexFile = join(scratch, 'index')

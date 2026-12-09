@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync } from 'fs'
 import { dirname, join, relative, sep } from 'path'
 import { atomicWriteSync } from '../platform/atomic-write'
+import { appendExcludeLine } from '../vcs/git-exclude'
 
 export type LocalSettings = Record<string, unknown>
 
@@ -25,12 +26,7 @@ function repoGitDir(from: string): string | undefined {
 function excludeFromGit(projectPath: string, file: string): void {
   const gitDir = repoGitDir(projectPath)
   if (!gitDir) return
-  const exclude = join(gitDir, 'info', 'exclude')
-  const line = `/${relative(dirname(gitDir), file).split(sep).join('/')}`
-  const current = existsSync(exclude) ? readFileSync(exclude, 'utf8') : ''
-  if (current.split('\n').some((l) => l.trim() === line)) return
-  mkdirSync(dirname(exclude), { recursive: true })
-  appendFileSync(exclude, `${current && !current.endsWith('\n') ? '\n' : ''}${line}\n`)
+  appendExcludeLine(join(gitDir, 'info', 'exclude'), `/${relative(dirname(gitDir), file).split(sep).join('/')}`)
 }
 
 export function editLocalSettings(projectPath: string, edit: (settings: LocalSettings) => void): void {

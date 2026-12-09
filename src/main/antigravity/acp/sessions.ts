@@ -3,15 +3,13 @@ import { createHash } from 'node:crypto'
 import { logger } from '../../platform/logger'
 import type { ProcessTable } from '../../platform/process-table'
 import type { HistoryCache } from '../history-cache'
-import type { AcpStep } from './acp-step'
+import { AcpSession, type AcpSessionInit, type Meta } from './acp-session'
 import type { AgyProfile } from './agy-profile'
 import { withCapabilities } from './agy-profile'
-import type { ModeTable } from './modes'
 import { acpEnv, AcpProcess, AGY_ACP_ARGV, type LadderTimings, type SpawnAgy } from './process'
 import type { AcpConversation, AcpMeta, AcpRecordStore } from './record'
 import { applySettings, openAcpSession, takesDirectories, type OpenRequest } from './session-open'
 import { killPid, STOP_TIMINGS, sweepSurvivors, type KillPid, type StopTimings } from './stop'
-import type { AcpCloseReason, AcpReverseHandler } from './wire/connection'
 import type { InitializeParams, SessionUpdate } from './wire/types'
 
 const IDLE_MS = 10 * 60_000
@@ -19,102 +17,7 @@ const MAX_LIVE = 4
 const log = logger('antigravity/acp-sessions')
 
 export type { OpenRequest, SessionSettings } from './session-open'
-
-export interface AcpListener {
-  update(update: SessionUpdate): void
-  request: AcpReverseHandler
-  closed(why: AcpCloseReason): void
-}
-
-type Meta = Omit<AcpMeta, 'k'>
-
-export interface AcpSessionInit {
-  cid: string
-  process: AcpProcess
-  acpSessionId: string
-  modes: ModeTable
-  profile: AgyProfile
-  fingerprint: string
-  meta: Meta
-  mcpCommands: string[]
-  skippedHttp: string[]
-  steps: AcpStep[]
-  record: AcpRecordStore
-}
-
-export class AcpSession {
-  public readonly cid: string
-  public readonly process: AcpProcess
-  public readonly acpSessionId: string
-  public readonly modes: ModeTable
-  public readonly profile: AgyProfile
-  public readonly fingerprint: string
-  public readonly mcpCommands: string[]
-  public readonly skippedHttp: string[]
-  public running = true
-  public usedAt = Date.now()
-  public timer: ReturnType<typeof setTimeout> | undefined
-  private listener: AcpListener | undefined
-  private steps: AcpStep[] | undefined
-  private saved: Meta
-
-  public constructor(private readonly init: AcpSessionInit) {
-    this.cid = init.cid
-    this.process = init.process
-    this.acpSessionId = init.acpSessionId
-    this.modes = init.modes
-    this.profile = init.profile
-    this.fingerprint = init.fingerprint
-    this.mcpCommands = init.mcpCommands
-    this.skippedHttp = init.skippedHttp
-    this.steps = init.steps
-    this.saved = init.meta
-  }
-
-  public get conn(): AcpProcess['conn'] {
-    return this.process.conn
-  }
-
-  public get meta(): Readonly<Meta> {
-    return this.saved
-  }
-
-  public takeSteps(): AcpStep[] | undefined {
-    const steps = this.steps
-    this.steps = undefined
-    return steps
-  }
-
-  public attach(listener: AcpListener): () => void {
-    this.listener = listener
-    return () => {
-      if (this.listener === listener) this.listener = undefined
-    }
-  }
-
-  public detach(): void {
-    this.listener = undefined
-  }
-
-  public dispatch(update: SessionUpdate): void {
-    this.modes.observe(update)
-    this.listener?.update(update)
-  }
-
-  public request: AcpReverseHandler = (req, signal) => {
-    if (this.listener) return this.listener.request(req, signal)
-    return Promise.resolve(req.method === 'session/request_permission' ? { outcome: { outcome: 'cancelled' } } : { action: 'cancel' })
-  }
-
-  public lost(why: AcpCloseReason): void {
-    this.listener?.closed(why)
-  }
-
-  public saveMeta(patch: Partial<Meta>): void {
-    this.saved = { ...this.saved, ...patch }
-    this.init.record.meta(this.cid, this.saved)
-  }
-}
+export { AcpSession, type AcpListener, type AcpSessionInit } from './acp-session'
 
 export interface AcpSessionsDeps {
   spawn: SpawnAgy
@@ -125,6 +28,7 @@ export interface AcpSessionsDeps {
   record: AcpRecordStore
   cache: Pick<HistoryCache, 'closed'>
   observe?: ((sessionId: string, update: SessionUpdate) => void) | undefined
+  closed?: ((sessionId: string) => void) | undefined
   idleMs?: number | undefined
   maxLive?: number | undefined
   ladder?: LadderTimings | undefined
@@ -176,8 +80,16 @@ export class AcpSessions {
     s.running = false
     s.usedAt = Date.now()
     clearTimeout(s.timer)
+    if (s.shared) return
     s.timer = setTimeout(() => void this.drop(sessionId, 'idle'), this.deps.idleMs ?? IDLE_MS)
     s.timer.unref?.()
+  }
+
+  public share(sessionId: string): void {
+    const s = this.live.get(sessionId)
+    if (!s) return
+    s.shared = true
+    clearTimeout(s.timer)
   }
 
   public forget(sessionId: string): AcpSession | undefined {
@@ -187,6 +99,7 @@ export class AcpSessions {
     s.detach()
     this.live.delete(sessionId)
     this.deps.cache.closed(s.cid)
+    this.deps.closed?.(sessionId)
     return s
   }
 
@@ -217,7 +130,7 @@ export class AcpSessions {
   }
 
   private async makeRoom(): Promise<void> {
-    const idle = [...this.live.entries()].filter(([, s]) => !s.running).sort((a, b) => a[1].usedAt - b[1].usedAt)
+    const idle = [...this.live.entries()].filter(([, s]) => !s.running && !s.shared).sort((a, b) => a[1].usedAt - b[1].usedAt)
     const over = this.live.size - (this.deps.maxLive ?? MAX_LIVE) + 1
     await Promise.all(idle.slice(0, Math.max(0, over)).map(([id]) => this.drop(id, 'lru')))
   }

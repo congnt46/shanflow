@@ -23,6 +23,7 @@ import { createAsideSimpleSlice } from './store/slices/aside-simple'
 import { createSmartRunSlice } from './store/slices/smartrun'
 import { createSmartRunAgentSlice } from './store/slices/smartrun-agent'
 import { createTerminalSlice } from './store/slices/terminal'
+import { createTermLayoutSlice } from './store/slices/term-layout'
 import { createShellSlice } from './store/slices/shell'
 import { createRailSlice } from './store/slices/rail'
 import { createProjectFocusSlice } from './store/slices/project-focus'
@@ -138,6 +139,7 @@ export const useStore = create<State>((set, get, store) => ({
   ...createSmartRunSlice(set, get, store),
   ...createSmartRunAgentSlice(set, get, store),
   ...createTerminalSlice(set, get, store),
+  ...createTermLayoutSlice(set, get, store),
   ...createShellSlice(set, get, store),
   ...createRailSlice(set, get, store),
   ...createProjectFocusSlice(set, get, store),

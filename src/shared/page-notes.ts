@@ -72,8 +72,6 @@ export function formatPageNotes(part: PageNotesPart, redact: (url: string) => st
   return lines.join('\n')
 }
 
-export const startsWithPageNotes = (text: string): boolean => text.startsWith(OPEN)
-
 export function stripPageNotes(text: string): string {
   const open = text.lastIndexOf(OPEN)
   const close = open < 0 ? -1 : text.indexOf(CLOSE, open)

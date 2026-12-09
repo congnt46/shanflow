@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { WebContents } from 'electron'
 import type { FileOpenRequest, FindInPageOptions } from '@shared/protocol'
 import { readFileForViewer } from '../../file-viewer/file-viewer'
 import { mountDemo } from '../../file-viewer/demo-protocol'
@@ -37,8 +38,8 @@ export function fileViewerHandlers(
     fileViewerReady: () => markViewerReady(),
     findInPage: (text: string, options?: FindInPageOptions) => findInViewer(text, options),
     stopFindInPage: () => stopFindInViewer(),
-    watchViewerFile: (path: string) => watchViewerFile(path),
-    unwatchViewerFile: (path: string) => unwatchViewerFile(path),
+    watchViewerFile: (path: string, sender?: WebContents) => watchViewerFile(path, sender!),
+    unwatchViewerFile: (path: string, sender?: WebContents) => unwatchViewerFile(path, sender!),
     mountDemo: (path: string) => mountDemo(path, viewerRoots(ctx.projectStore)),
     listRootDir: (root: string, relDir: string) => ctx.manager.composerReads.listRootDir(root, relDir),
     filterRootFiles: (root: string, query: string) => ctx.manager.composerReads.filterRootFiles(root, query),

@@ -20,7 +20,7 @@ export interface SignInSlice {
   codexFreshLogin: boolean
   codexKeyRejected: boolean
   signIn: SignInTarget | null
-  checkClaudeSignIn(): Promise<boolean | null>
+  checkClaudeSignIn(recheck?: 'read'): Promise<boolean | null>
   markClaudeSignedIn(): void
   markCodexSignedIn(): void
   signOut(engine: 'claude' | 'codex'): Promise<boolean>
@@ -52,9 +52,9 @@ export const createSignInSlice: Slice<SignInSlice> = (set, get) => ({
   codexKeyRejected: false,
   signIn: null,
 
-  checkClaudeSignIn: () => {
+  checkClaudeSignIn: (recheck) => {
     inFlight ??= Promise.resolve()
-      .then(() => api.getClaudeSignIn())
+      .then(() => api.getClaudeSignIn(recheck))
       .then((r) => {
         if (!r) return null
         set({ claudeCodeInstalled: r.claudeCode })
@@ -99,19 +99,12 @@ const REREAD: ReadonlySet<EngineState | undefined> = new Set(['signed-out', 'rej
 
 let unwatch: (() => void) | null = null
 
-const SIGNED_IN_RECHECK_MS = 60_000
-
 export function watchSignIn(get: StoreGet): void {
   unwatch?.()
-  void get().checkClaudeSignIn()
-  let checkedAt = Date.now()
+  void get().checkClaudeSignIn('read')
+  void get().loadEngineAuth('read')
   const onFocus = (): void => {
-    if (get().claudeSignedIn !== true || Date.now() - checkedAt >= SIGNED_IN_RECHECK_MS) {
-      checkedAt = Date.now()
-      void get().checkClaudeSignIn()
-    }
-    const { antigravity } = get().engineAuth
-    if (antigravity && REREAD.has(antigravity.state)) void get().loadEngineAuth(undefined, 'antigravity')
+    if (get().signIn?.engine === 'claude') void get().checkClaudeSignIn()
     if (EXTERNAL_ENGINES.some((e) => REREAD.has(get().engineAuth[e]?.state))) void get().loadEngineAuth('read')
     else if (get().engineAuth.codex?.state === 'ready') void get().loadEngineAuth('read', 'codex')
   }

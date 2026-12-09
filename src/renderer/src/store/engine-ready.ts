@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { AgentEngine, EngineState, ExternalEngine } from '@shared/protocol'
+import type { AgentEngine, ExternalEngine } from '@shared/protocol'
 import { ENGINE_IDS, EXTERNAL_ENGINES, modelEngine } from '@shared/engines'
 import type { State } from './types'
 import { claudeSignedOut } from './sign-in-state'
@@ -22,13 +22,10 @@ export function engineNeed(s: TileState, engine: AgentEngine): EngineNeed | null
   return auth?.state === 'signed-out' || (auth?.state === 'rejected' && auth.account !== 'apiKey') ? 'sign-in' : null
 }
 
-const BLOCKED: ReadonlySet<EngineState> = new Set(['signed-out', 'rejected', 'unsupported', 'cant-start'])
-
-const externalTile = (s: TileState, engine: ExternalEngine): boolean =>
-  engineNeed(s, engine) !== 'add' &&
-  (s.engineAuth[engine]?.state === 'ready' ||
-    s.supportedModels.some((m) => modelEngine(m.value) === engine) ||
-    BLOCKED.has(s.engineAuth[engine]?.state ?? 'unknown'))
+const externalTile = (s: TileState, engine: ExternalEngine): boolean => {
+  const state = s.engineAuth[engine]?.state
+  return state ? state !== 'missing' : s.supportedModels.some((m) => modelEngine(m.value) === engine)
+}
 
 export function tileEngines(s: TileState): AgentEngine[] {
   return [...(engineNeed(s, 'claude') === 'add' ? [] : (['claude'] as const)), ...EXTERNAL_ENGINES.filter((e) => externalTile(s, e))]

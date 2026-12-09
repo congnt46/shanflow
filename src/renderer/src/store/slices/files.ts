@@ -4,8 +4,10 @@ import type { Slice } from './kit'
 import { trace } from '../../components/lib/trace'
 import { filesGiveWay } from './files-place'
 import { filesRoot } from '../files-root'
+import { resolveViewerPath } from '../../components/lib/viewerPath'
 
 const log = trace('store')
+const api = window.api
 
 const RECENT_CAP = 25
 
@@ -26,6 +28,13 @@ function readRecent(projectId: string): RecentFile[] {
   } catch {
     return []
   }
+}
+function saveRecent(projectId: string, list: RecentFile[]): void {
+  localStorage.setItem(recentKey(projectId), JSON.stringify(list))
+}
+async function folderPaths(root: string | undefined, saved: RecentFile[]): Promise<Set<string>> {
+  const kinds = await Promise.all(saved.map((r) => api.pathKind(resolveViewerPath(root, r.path))))
+  return new Set(saved.filter((_, i) => kinds[i] === 'dir').map((r) => r.path))
 }
 function toProjectRelative(projectPath: string | undefined, p: string): string {
   if (!projectPath) return p
@@ -86,13 +95,22 @@ export const createFilesSlice: Slice<FilesSlice> = (set, get) => ({
     set((s) => {
       const cur = s.recentFiles[projectId] ?? readRecent(projectId)
       const next = [{ path: rel, source, at: Date.now() }, ...cur.filter((r) => r.path !== rel)].slice(0, RECENT_CAP)
-      localStorage.setItem(recentKey(projectId), JSON.stringify(next))
+      saveRecent(projectId, next)
       return { recentFiles: { ...s.recentFiles, [projectId]: next } }
     })
   },
 
   hydrateRecentFiles(projectId) {
     if (get().recentFiles[projectId] !== undefined) return
-    set((s) => ({ recentFiles: { ...s.recentFiles, [projectId]: readRecent(projectId) } }))
+    const saved = readRecent(projectId)
+    set((s) => ({ recentFiles: { ...s.recentFiles, [projectId]: saved } }))
+    void folderPaths(filesRoot(get(), projectId), saved).then((dirs) => {
+      if (!dirs.size) return
+      set((s) => {
+        const next = (s.recentFiles[projectId] ?? []).filter((r) => !dirs.has(r.path))
+        saveRecent(projectId, next)
+        return { recentFiles: { ...s.recentFiles, [projectId]: next } }
+      })
+    })
   }
 })

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { shownStatuses } from '../store/session-status'
-import { asSessionId, type SearchHit } from '@shared/protocol'
+import type { SearchHit } from '@shared/protocol'
 import { sessionEngine } from '@shared/codex'
 import { HitCard, sessionFact, visiblePassages, type NavRow } from './history/HitCard'
 import { EngineMark, useEngineMarks } from './engines/EngineMark'
@@ -36,8 +36,7 @@ export function History() {
   const statuses = useStore(shownStatuses)
   const query = useStore((s) => s.searchQuery)
   const setQuery = useStore((s) => s.setSearchQuery)
-  const ticks = useStore((s) => s.searchProjectIds)
-  const sessionPick = useStore((s) => s.searchSessionId)
+  const picks = useStore((s) => s.searchProjectIds)
   const setScope = useStore((s) => s.setSearchScope)
   const arrange = useStore((s) => s.searchArrange)
   const setArrange = useStore((s) => s.setSearchArrange)
@@ -46,13 +45,14 @@ export function History() {
   const marked = useEngineMarks()
 
   const q = query.trim()
-  const scoped = !!sessionPick || ticks.length > 0
 
   const wsProjects = useMemo(
     () => projects.filter((p) => p.workspaceId === activeWorkspaceId),
     [projects, activeWorkspaceId]
   )
-  const wsIds = useMemo(() => wsProjects.map((p) => p.id), [wsProjects])
+  const wsIds = useMemo((): string[] => wsProjects.map((p) => p.id), [wsProjects])
+  const ticks = useMemo(() => picks.filter((id) => wsIds.includes(id)), [picks, wsIds])
+  const scoped = ticks.length > 0
   const projectNameMap = useMemo(
     () => new Map<string, string>(wsProjects.map((p) => [p.id, p.name])),
     [wsProjects]
@@ -77,7 +77,7 @@ export function History() {
       return
     }
     const mine = ++seq.current
-    const picked = sessionPick ? { sessionId: sessionPick } : ticks.length ? { projectIds: ticks } : undefined
+    const picked = ticks.length ? { projectIds: ticks } : undefined
     const scope = picked ?? { projectIds: wsIds }
     const t = setTimeout(() => {
       window.api
@@ -95,7 +95,7 @@ export function History() {
         })
     }, 250)
     return () => clearTimeout(t)
-  }, [q, sessionPick, ticks, wsIds])
+  }, [q, ticks, wsIds])
 
   const byId = useMemo(() => new Map(pool.map((s) => [s.id, s])), [pool])
   const joined = (hits ?? []).flatMap((h) => {
@@ -126,7 +126,7 @@ export function History() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   useEffect(() => setExpanded(new Set()), [q])
 
-  const recents = pool.filter((s) => !s.archived)
+  const recents = pool.filter((s) => !s.archived && (!scoped || ticks.includes(s.projectId)))
 
   const recentRowsRef = useRef<HTMLDivElement>(null)
   const rowProbeRef = useRef<HTMLDivElement>(null)
@@ -149,7 +149,7 @@ export function History() {
     : recents.map((s) => ({ sessionId: s.id }))
   const rowKey = (r: NavRow): string => `${r.sessionId}:${r.anchor ?? 'row'}`
   const cursor = useListCursor(navRows.map(rowKey))
-  useEffect(() => cursor.select(null), [q, hits, sessionPick, ticks, arrange])
+  useEffect(() => cursor.select(null), [q, hits, ticks, arrange])
   const cur = Math.max(0, cursor.index)
   const selKey = navRows[cur] ? rowKey(navRows[cur]) : null
 
@@ -204,9 +204,9 @@ export function History() {
         ?.scrollIntoView({ block: 'nearest' })
   }, [selKey, cur])
 
-  const scopeName = sessionPick
-    ? (byId.get(asSessionId(sessionPick))?.title ?? 'this session')
-    : ticks.map((id) => projectNameMap.get(id) ?? '—').join(' · ')
+  const scopeName = ticks.map((id) => projectNameMap.get(id) ?? '—').join(' · ')
+
+  const scopeMenu = <ScopeMenu pool={pool} projects={wsProjects} ticks={ticks} onChange={setScope} />
 
   return (
     <div className="search-surface" tabIndex={-1} onKeyDown={onListKey}>
@@ -242,13 +242,7 @@ export function History() {
               data-va-src-hint="session · passage"
             >
               <div className="controls">
-                <ScopeMenu
-                  pool={pool}
-                  projects={wsProjects}
-                  ticks={ticks}
-                  sessionPick={sessionPick}
-                  onChange={setScope}
-                />
+                {scopeMenu}
                 {shown.length > 0 && (
                   <span className="count">
                     {totalMatches} match{totalMatches === 1 ? '' : 'es'} in {shown.length} session
@@ -298,7 +292,7 @@ export function History() {
                     </p>
                     <div className="degrade-meta">It matches in other projects.</div>
                     <div className="degrade-act">
-                      <button className="degrade-link" onClick={() => setScope([], null)}>
+                      <button className="degrade-link" onClick={() => setScope([])}>
                         Search all projects
                       </button>
                     </div>
@@ -332,10 +326,13 @@ export function History() {
           ) : (
             <div className="recents">
               <div className="controls">
+                {scopeMenu}
                 <span className="lbl">Recent sessions</span>
               </div>
               {recents.length === 0 ? (
-                <p className="hist-empty">No sessions yet — start one from New session.</p>
+                <p className="hist-empty">
+                  {scoped ? 'No sessions in these projects.' : 'No sessions yet — start one from New session.'}
+                </p>
               ) : (
                 <div className="recent-rows" ref={recentRowsRef}>
                   <div ref={rowProbeRef} className="recent-row" aria-hidden style={PROBE}>

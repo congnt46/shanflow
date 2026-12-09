@@ -15,12 +15,9 @@ import type {
 import type { ComposerDoc, HeldFile, State, ThreadItem, View } from '../types'
 import type { StoreApi } from 'zustand'
 import type { HistoryGap } from '../thread-reconcile'
-import { sweepSessionRecords } from '../helpers'
+import { forgetSessions } from '../forget-sessions'
 import { trace } from '../../components/lib/trace'
 import type { Slice, StoreSet } from './kit'
-import { clearChangeTimer } from './review'
-import { clearSuggestContext } from './composer'
-import { releaseHolds } from '../live-hold'
 import { historyActions, type HistoryState } from './session-history'
 import { applyBurnRosterImpl, applyPresenceImpl, applyWarmthImpl } from './session-presence'
 import {
@@ -180,18 +177,10 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
     const family = get().sessions.filter((x) => x.id === id || x.parentId === id)
     const ids = new Set<string>(family.map((x) => x.id))
     await api.archiveSession(id)
-    for (const sid of ids) {
-      clearChangeTimer(sid)
-      clearSuggestContext(sid)
-      releaseHolds(sid)
-    }
     const archivedAt = Date.now()
-    set((s) => ({
-      ...[...ids].reduce<State>((acc, sid) => ({ ...acc, ...sweepSessionRecords(acc, sid) }), s),
-      sessions: s.sessions.filter((x) => !ids.has(x.id)),
+    forgetSessions(set, get, ids, (s) => ({
       archivedSessions: [...s.archivedSessions, ...family.map((x) => ({ ...x, archived: true, archivedAt }))]
     }))
-    if (ids.has(get().activeId ?? '')) get().openHistory()
   },
 
   restoreSession: async (id) => {
@@ -211,15 +200,9 @@ export const createSessionsSlice: Slice<SessionsSlice> = (set, get, store) => ({
 
   async deleteSession(id, worktree) {
     await api.deleteSession(id, worktree)
-    clearChangeTimer(id)
-    clearSuggestContext(id)
-    releaseHolds(id)
-    set((s) => ({
-      ...sweepSessionRecords(s, id),
-      sessions: s.sessions.filter((x) => x.id !== id),
+    forgetSessions(set, get, new Set([id]), (s) => ({
       archivedSessions: s.archivedSessions.filter((x) => x.id !== id)
     }))
-    if (get().activeId === id) get().openHistory()
   },
 
   openNew() {

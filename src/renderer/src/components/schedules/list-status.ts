@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { ScheduledRun, ScheduleView } from '@shared/protocol'
+import type { ScheduledRun, ScheduleView, SessionStatus } from '@shared/protocol'
 import { formatClock } from '@shared/schedule-time'
 import type { ThreadItem } from '../../store/types'
 import { taskHasProblem } from '../../store/schedule-selectors'
@@ -82,4 +82,13 @@ function nextTitle(view: ScheduleView, now: number): string | undefined {
   if (view.expiresAt !== undefined) return `Ends ${dateWords(view.expiresAt)}`
   const last = view.runs.find((r) => r.outcome === 'done' && r.endedAt !== undefined)
   return last?.endedAt ? `Last run finished ${dayClock(last.endedAt, now)}` : undefined
+}
+
+export function leadGlyph(view: ScheduleView, status: SessionStatus | undefined, unseen: boolean): RunGlyph | null {
+  if (view.target.kind === 'session') return null
+  if (status === 'awaiting-permission') return 'perm'
+  if (status === 'awaiting-input') return 'ask'
+  if (status === 'running') return 'run'
+  if (taskHasProblem(view)) return view.runs.find((r) => r.outcome !== 'running')?.outcome === 'failed' ? 'error' : 'x'
+  return unseen ? 'done' : null
 }

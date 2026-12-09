@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReactElement } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { ENGINE_NAME, carryTargets } from '@shared/engines'
+import type { AgentEngine } from '@shared/protocol'
 import { useStore, type ThreadItem } from '../../store'
 import { ENGINE_MARK } from '../icons'
 import { engineAvailable } from '../composer/engine-models'
@@ -14,20 +16,38 @@ function isLatestTurn(items: ThreadItem[] | undefined, id: string): boolean {
 export function PlanLimitNotice({ id, children }: { id: string; children: ReactElement }) {
   const sessionId = useThreadSession()
   const engine = useThreadEngine()
-  const other = useStore((s) => carryTargets(engine).find((e) => engineAvailable(s, e)))
+  const others = useStore(useShallow((s) => carryTargets(engine).filter((e) => engineAvailable(s, e))))
   const latest = useStore((s) => isLatestTurn(s.threads[sessionId], id))
   const forkActive = useStore((s) => s.forkActive)
   const forking = useStore((s) => s.forking)
-  if (other === undefined || !latest) return children
-  const Mark = ENGINE_MARK[other]
-  const go = (): void => void forkActive(other).then(() => requestAnimationFrame(focusComposer))
+  if (others.length === 0 || !latest) return children
+  const go = (e: AgentEngine) => (): void => void forkActive(e).then(() => requestAnimationFrame(focusComposer))
+  const button = (e: AgentEngine, label: string): ReactElement => {
+    const Mark = ENGINE_MARK[e]
+    return (
+      <button key={e} type="button" className="go-other" disabled={forking} onClick={go(e)}>
+        <Mark className={`eng-mark ${e}`} aria-hidden="true" />
+        {label}
+      </button>
+    )
+  }
   return (
     <>
       {children}
-      <button type="button" className="go-other" disabled={forking} onClick={go}>
-        <Mark className={`eng-mark ${other}`} aria-hidden="true" />
-        Continue on {ENGINE_NAME[other]}
-      </button>
+      <div className="go-others">
+        {others.length === 1 ? (
+          button(others[0]!, `Continue on ${ENGINE_NAME[others[0]!]}`)
+        ) : (
+          <>
+            <span className="lead" aria-hidden="true">
+              Continue on
+            </span>
+            <div role="group" aria-label="Continue on" className="go-group">
+              {others.map((e) => button(e, ENGINE_NAME[e]))}
+            </div>
+          </>
+        )}
+      </div>
     </>
   )
 }

@@ -30,6 +30,9 @@ import {
   diagnoseSmartRunFailure,
   getSupportedModels,
   isSupportedModel,
+  keepClaudeProbeAt,
+  refreshClaudeCatalog,
+  refreshStaleClaudeCatalog,
   proposeStdinAnswers,
   steerSmartRun
 } from './agent-adapter'
@@ -57,6 +60,7 @@ import { registerIpcChannels } from './ipc/register-ipc'
 import { allHandlers } from './ipc/handlers'
 
 void adoptLoginShellEnv(resolveLoginShellEnv)
+keepClaudeProbeAt(join(app.getPath('userData'), 'claude-probe.json'))
 
 const ports = defaultPorts(resolveLoginShellEnv)
 ports.turnNotices = electronTurnNotices(showSession)
@@ -83,7 +87,10 @@ const agyQuota = limitFeed(ports, 'antigravity')
 const manager: SessionManager = new SessionManager(
   (e) => {
     sessionEvents(e)
-    if (e.type === 'turn.work' && ports.sessionStore.getSession(e.sessionId)?.engine === 'antigravity') void agyQuota?.limits()
+    if (e.type !== 'turn.work') return
+    const engine = ports.sessionStore.getSession(e.sessionId)?.engine ?? 'claude'
+    if (engine === 'antigravity') void agyQuota?.limits()
+    if (engine === 'claude') refreshStaleClaudeCatalog(homedir(), ports.planUsage)
   },
   ports,
   onReviewSignal,
@@ -118,7 +125,7 @@ ports.folders = {
   worktreeAdded: (projectId, path, name) => smartRuns.worktreeAdded(projectId, { path, name }),
   worktreeRemoved: (projectId, path) => {
     terminalManager.closeIn(projectId, path)
-    void smartRuns.worktreeRemoved(projectId, path)
+    return smartRuns.worktreeRemoved(projectId, path)
   },
   projectRemoved: (projectId) => terminalManager.closeIn(projectId)
 }
@@ -203,11 +210,12 @@ const ctx: HandlerContext = {
   readImageData,
   readReviewFile,
   detectAccount: async () => ({ claude: claudeAccount() }),
-  claudeSignIn: new ClaudeSignInService(forgetClaudeAccount, () => manager.engine.dropIdle('claude')),
+  claudeSignIn: new ClaudeSignInService(forgetClaudeAccount, () => manager.engine.dropIdle('claude'), () => (claudeLogin() === 'unread' ? undefined : { email: claudeAccount().email })),
   reconcileLocalHistory,
   providers: ports.providers,
   ...modelCatalog(ports, {
     claude: () => getSupportedModels(homedir(), ports.planUsage).finally(claudeSignedIn),
+    recheckClaude: () => refreshClaudeCatalog(homedir(), ports.planUsage).finally(claudeSignedIn),
     providers: () => ports.providers.supportedModelEntries()
   }),
   contextStats: (filters) => getContextStats(ports.sessionStore, ports.projectStore, filters),
@@ -218,12 +226,13 @@ const ctx: HandlerContext = {
 
 wireEngineEvents(ctx.codexEngine, emit, nearLimit.monitor, manager.projectAdmin)
 ctx.codexEngine.remote.onStatus((status) => emit({ type: 'codex.remote', status }))
+ports.antigravityEngine?.sessionRemote?.onStatus((sessionId, status) => emit({ type: 'sync.status', sessionId, status }))
 agyQuota?.onLimits((limits) => emit({ type: 'engine.limits', limits }))
 for (const engine of externalEngines(ports)) {
   if (engine !== ctx.codexEngine) wireEngineAuthEvents(engine, emit, manager.projectAdmin)
   countEngineAuth(engine, analytics, signedIn, engine.engine)
 }
-wireMcpRosterEvents(ports.mcpRosters, externalEngines(ports), emit)
+wireMcpRosterEvents(ports.mcpRosters, emit)
 
 const handlers = allHandlers(ctx)
 

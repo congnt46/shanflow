@@ -176,5 +176,5 @@ export function newerThanTestedLine(auth: EngineAuth): string | undefined {
 }
 
 export function checkKindFor(state: EngineState | undefined, engine: ExternalEngine): 'read' | 'restart' {
-  return state === 'rejected' || engine === 'antigravity' ? 'restart' : 'read'
+  return state === 'ready' && engine === 'codex' ? 'read' : 'restart'
 }

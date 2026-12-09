@@ -176,10 +176,16 @@ export const findingMeta = (f: Pick<CodeReviewFinding, 'category' | 'unconfirmed
 export const findingPlace = (f: Pick<CodeReviewFinding, 'file' | 'line' | 'endLine'>): string =>
   `${f.file}:${f.line}${f.endLine ? `-${f.endLine}` : ''}`
 
+export const REPORT_ASK = 'report the findings with report_code_review'
+
 export function reviewSentence(t: CodeReviewTarget): string {
-  if (t.kind === 'uncommitted') return 'Review my uncommitted changes.'
-  if (t.kind === 'branch') return `Review the changes on ${t.branch} against ${t.base}.`
-  return `Review commit ${t.sha}.`
+  const what =
+    t.kind === 'uncommitted'
+      ? 'my uncommitted changes'
+      : t.kind === 'branch'
+        ? `the changes on ${t.branch} against ${t.base}`
+        : `commit ${t.sha}`
+  return `Review ${what} and ${REPORT_ASK}.`
 }
 
 const FIX_MARK = '[code review fix · '
@@ -242,6 +248,8 @@ export function findingPath(file: string, root: string): string {
   return rel.replace(/^\.\//, '')
 }
 
-const REVIEW_PROMPT = /^Review (my uncommitted changes|the changes on \S+ against \S+|commit \S+)\.$/
+const REVIEW_PROMPT = new RegExp(
+  `^Review (my uncommitted changes|the changes on \\S+ against \\S+|commit \\S+)( and ${REPORT_ASK})?\\.$`
+)
 
 export const isReviewPrompt = (text: string): boolean => REVIEW_PROMPT.test(text.trim())

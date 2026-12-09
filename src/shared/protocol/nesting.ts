@@ -68,6 +68,7 @@ export interface ChildReportRow {
   outcome: ChildOutcome
   gist: string
   findings?: CodeReviewOpenFinding[] | undefined
+  report?: number | undefined
 }
 
 export type UserNest =

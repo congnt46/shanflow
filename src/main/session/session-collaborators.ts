@@ -202,6 +202,7 @@ function subscribeTurnTaps(manager: SessionManager, deps: SessionCollaboratorDep
   events.on('turnEnded', (id) => bundle.projectAdmin.turnSettled(id))
   events.on('agentEvent', (e) => {
     if (e.type === 'turn.started') bundle.asides.onTurnStarted(e.sessionId)
+    if (e.type === 'plan.usage') bundle.planUsageReader.remember(e.usage)
   })
   events.on('turnEnded', (id) => bundle.asides.onTurnSettled(id))
   subscribeRemoteSync(events, bundle.remoteSync)

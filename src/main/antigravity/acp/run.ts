@@ -12,18 +12,20 @@ import type { PromptLedger } from '../ledger'
 import { newConversationId, type RunKind } from '../conversation'
 import { turnEndOf, TurnChanges } from '../turn-outcomes'
 import { StreamedTokens } from './streamed-tokens'
-import { AcpCompaction, isCompactionUpdate, runKindOf, type AcpCompactHost } from './compact'
+import { AcpCompaction, isCompactionUpdate, runKindOf } from './compact'
 import type { AcpNormalizer } from './normalize'
 import { promptBlocks } from './prompt'
 import { closeTurn, recordTurn, type CloseFacts } from './run-close'
 import type { AcpRunDeps, Live } from './run-deps'
-import { failedEnd, failureOf, verifyEnd } from './run-end'
-import { runListener, type ListenerHost } from './run-listener'
-import { newLive, newNormalizer, openSession, turnClock, type LiveHost } from './run-open'
+import { failedEnd, failureOf, answerEnd } from './run-end'
+import { attachedTurn, type AttachedTurn } from './run-attached'
+import { clearConversation, compactHost, listenerHost, liveHost, steerHost, type RunParts } from './run-hosts'
+import { runListener } from './run-listener'
+import { newLive, newNormalizer, openSession, turnClock } from './run-open'
 import { AcpPrompts, IMAGES_LEFT_OUT } from './run-prompts'
 import { RunTitle } from './run-title'
 import type { AcpSession } from './sessions'
-import { AcpSteering, type SteerHost } from './steering'
+import { AcpSteering } from './steering'
 import type { SideUpdate } from './updates'
 import type { AcpCloseReason } from './wire/connection'
 import { AcpRpcError, ACP_LOCAL } from './wire/rpc-error'
@@ -36,7 +38,7 @@ const log = logger('antigravity/acp-run')
 export class AcpRun implements AgentRun {
   public readonly done: Promise<{ needsContinue: boolean; compacted: boolean }>
   public readonly steering: AcpSteering | undefined
-  public readonly turnId = randomUUID()
+  public readonly turnId: string
   public cid: string
   private readonly kind: RunKind
   private readonly emitter: CoalescedEmit
@@ -55,6 +57,7 @@ export class AcpRun implements AgentRun {
   private endedSignal!: () => void
   private resolveDone!: (r: { needsContinue: boolean; compacted: boolean }) => void
   private live: Live | undefined
+  private attached: AttachedTurn | undefined
   private mode: PermissionMode
   private window: number
   private startedAt: number | undefined
@@ -71,6 +74,7 @@ export class AcpRun implements AgentRun {
     private readonly deps: AcpRunDeps,
     public readonly params: StartTurnParams
   ) {
+    this.turnId = params.attach?.turnId ?? randomUUID()
     this.done = new Promise((resolve) => (this.resolveDone = resolve))
     this.endedPromise = new Promise((resolve) => (this.endedSignal = resolve))
     this.startedPromise = new Promise((resolve) => (this.startedSignal = resolve))
@@ -82,14 +86,14 @@ export class AcpRun implements AgentRun {
     this.window = deps.records.latestUsage(this.cid)?.contextWindow ?? 0
     this.normalizer = newNormalizer({ deps, params, turnId: this.turnId, ledger: this.ledger, cid: () => this.cid })
     this.prompts = new AcpPrompts({ isEnded: () => this.ended, running: () => !this.ending && !this.abort.signal.aborted, mark: (p) => this.clock.mark(p), end: (e, r) => this.end(e, r), endFailed: (err) => this.endFailed(err), notice: (t) => this.notice(t), stallMs: deps.stallMs, cancelWaitMs: deps.timings?.cancelGraceMs })
-    this.compaction = new AcpCompaction(this.compactHost(), this.kind === 'compact')
+    this.compaction = new AcpCompaction(compactHost(this.parts()), this.kind === 'compact')
     this.changes = new TurnChanges(params.cwd)
-    const steerable = this.kind === 'turn' && deps.profile.steer.reply !== 'rejected'
-    this.steering = steerable ? new AcpSteering(deps.profile.steer.lands, this.steerHost()) : undefined
+    const steerable = this.kind === 'turn' && !params.attach && deps.profile.steer.reply !== 'rejected'
+    this.steering = steerable ? new AcpSteering(deps.profile.steer.lands, steerHost(this.parts())) : undefined
     const { sessionId, wake } = params
     this.emit({ type: 'turn.started', sessionId, turnId: this.turnId, ...(this.steering ? { steerTraits: steerTraits(this.steering) } : {}), ...(wake ? { wake } : {}) })
-    params.status.turnAnnounced('app')
-    if (params.resume === undefined && this.kind !== 'clear') params.onAgentSessionId(agyAgentSessionId(this.cid))
+    params.status.turnAnnounced(params.attach ? 'self-started' : 'app')
+    if (params.resume === undefined && this.kind !== 'clear' && this.kind !== 'remote') params.onAgentSessionId(agyAgentSessionId(this.cid))
     this.entry = this.ledger.mint('prompt', this.turnId, { images: this.kind === 'turn' ? params.images : undefined })
     if (this.kind === 'turn') this.ledger.ranIn(params.cwd)
     deps.live(this, true)
@@ -101,7 +105,9 @@ export class AcpRun implements AgentRun {
     this.abort.abort()
     this.steering?.close()
     if (this.startedAt === undefined || !this.live) return this.endedPromise
-    await Promise.all([this.endedPromise, this.live.stopper.stop()])
+    const stopping = this.live.stopper.stop()
+    if (this.params.attach) this.end({ end: 'interrupted' })
+    await Promise.all([this.endedPromise, stopping])
   }
 
   public kill(): void {
@@ -125,7 +131,8 @@ export class AcpRun implements AgentRun {
   private async start(): Promise<void> {
     if (this.abort.signal.aborted) return this.end({ end: 'interrupted' })
     if (this.kind === 'clear') return this.clear()
-    if (this.kind === 'compact' && !this.compaction.begin()) return this.end({ end: 'completed' })
+    if (this.kind === 'remote') this.notice('Turn on phone control from Details.')
+    if (this.kind === 'remote' || (this.kind === 'compact' && !this.compaction.begin())) return this.end({ end: 'completed' })
     try {
       await this.openAndSend()
     } catch (err) {
@@ -136,6 +143,7 @@ export class AcpRun implements AgentRun {
   }
 
   private async openAndSend(): Promise<void> {
+    if (this.params.attach) return this.attachOpen()
     const session = await openSession(this.deps, this.params, { cid: this.cid, mode: this.mode, signal: this.abort.signal, clock: this.clock })
     this.opened = true
     if (this.abort.signal.aborted) return this.abandon()
@@ -147,15 +155,29 @@ export class AcpRun implements AgentRun {
     this.emit({ type: 'api.requesting', sessionId: this.params.sessionId })
   }
 
+  private async attachOpen(): Promise<void> {
+    const session = this.deps.sessions.current(this.params.sessionId)
+    if (!session) return this.end({ end: 'interrupted' })
+    this.deps.sessions.running(this.params.sessionId)
+    this.opened = true
+    this.startedAt = Date.now()
+    this.startedSignal(true)
+    this.emit({ type: 'api.requesting', sessionId: this.params.sessionId })
+    this.attach(session)
+    await this.applyLiveMode(this.mode)
+  }
+
   private abandon(): void {
     if (this.silent) void this.deps.sessions.drop(this.params.sessionId, 'kill')
     this.end({ end: 'interrupted' })
   }
 
   private attach(session: AcpSession): Live {
-    const live = newLive(this.liveHost(), session)
+    const live = newLive(liveHost(this.parts()), session)
     this.live = live
-    this.releases.push(session.attach(runListener(this.listenerHost(), live)), this.deps.appTools.attach(this.params.sessionId, this.turnId))
+    const listener = runListener(listenerHost(this.parts()), live)
+    this.attached = this.params.attach && attachedTurn(this.parts(), live, this.entry.anchor, this.startedAt ?? Date.now())
+    this.releases.push(session.attach(this.attached?.listener(listener) ?? listener), this.deps.appTools.attach(this.params.sessionId, this.turnId))
     if (session.skippedHttp.length) this.notice(`Antigravity can’t reach the app’s tools or the MCP servers ${session.skippedHttp.join(', ')} over HTTP.`)
     return live
   }
@@ -191,19 +213,16 @@ export class AcpRun implements AgentRun {
   }
 
   private async clear(): Promise<void> {
-    const old = this.params.resume === undefined ? undefined : this.cid
-    if (old !== undefined) await this.deps.sessions.drop(this.params.sessionId, 'clear')
-    this.cid = `${AGY_ACP_ID_PREFIX}${newConversationId()}`
-    if (old !== undefined) this.deps.ledgers.of(this.cid).addEarlier(old)
-    this.params.onAgentSessionId(agyAgentSessionId(this.cid))
-    this.emit({ type: 'conversation.reset', sessionId: this.params.sessionId })
+    this.cid = await clearConversation(this.parts())
     this.end({ end: 'completed' })
   }
 
   private end(reported: AgyTurnEnd, result?: PromptResult): void {
     if (this.ended) return
     this.ending = true
-    const end = verifyEnd(reported, this.live?.pipeline.answerText)
+    this.attached?.close()
+    if (this.params.attach && !this.live) this.deps.sessions.current(this.params.sessionId)?.stray?.reject()
+    const end = answerEnd(reported, this.live?.pipeline.answerText)
     this.steering?.close()
     this.compaction.finish(end.end === 'completed')
     this.live?.pipeline.finish(end.end === 'completed' ? 'done' : end.end === 'interrupted' ? 'stopped' : 'canceled')
@@ -222,7 +241,7 @@ export class AcpRun implements AgentRun {
     this.deps.live(this, false)
     if (this.opened) this.deps.sessions.idle(this.params.sessionId)
     this.clock.report(this.params.sessionId)
-    const point = this.silent ? undefined : this.changes.take(this.entry.anchor, this.params.prompt)
+    const point = this.silent || this.params.attach ? undefined : this.changes.take(this.entry.anchor, this.params.prompt)
     if (point) this.guarded('onChangePoint', () => this.params.onChangePoint?.(point))
     this.guarded('onTurnComplete', () => this.params.onTurnComplete?.({ turnId: this.turnId, ...turnEndOf(end), needsContinue: false, compacted: this.compaction.compacted }))
     this.title.ended()
@@ -239,30 +258,10 @@ export class AcpRun implements AgentRun {
     return { deps, params, turnId, anchor: this.entry.anchor, cid: this.cid, normalizer, startedAt, window, compaction: this.compaction }
   }
 
-  private compactHost(): AcpCompactHost {
-    const { prompt, consumeAutoInitiator, sessionId } = this.params
-    const { records, cache } = this.deps
-    const { turnId, ledger, normalizer } = this
-    return { sessionId, turnId, prompt, consumeAutoInitiator, records, cache, ledger, normalizer, cid: () => this.cid, emit: (e) => this.emit(e), system: (t) => this.live?.pipeline.system(t), divider: () => this.live?.pipeline.compaction() }
-  }
-
-  private liveHost(): LiveHost {
-    return { deps: this.deps, ended: this.endedPromise, normalizer: this.normalizer, clock: this.clock, cid: () => this.cid, emit: (e) => this.emit(e), heard: () => this.prompts.heard(), side: (u) => this.side(u), running: () => !this.ending && !this.abort.signal.aborted, forceEnd: () => this.end({ end: 'interrupted' }) }
-  }
-
-  private listenerHost(): ListenerHost {
-    const { params, turnId, normalizer } = this
-    return { params, turnId, normalizer, signal: this.abort.signal, mode: () => this.mode, accepted: (live) => this.prompts.accepted(live), nextQuestionId: () => `${turnId}:${++this.questions}`, lost: (why) => this.lost(why) }
-  }
-
-  private steerHost(): SteerHost {
-    return {
-      turnId: this.turnId,
-      ledger: this.ledger,
-      started: this.startedPromise,
-      userStep: (text) => this.live?.pipeline.user(text),
-      send: (p) => this.live && this.prompts.steer(this.live, p)
-    }
+  private parts(): RunParts {
+    const { deps, params, turnId, ledger, normalizer, clock, prompts } = this
+    const signal = this.abort.signal
+    return { deps, params, turnId, ledger, normalizer, clock, prompts, signal, ended: this.endedPromise, started: this.startedPromise, cid: () => this.cid, live: () => this.live, mode: () => this.mode, running: () => !this.ending && !signal.aborted, emit: (e) => this.emit(e), side: (u) => this.side(u), end: (e) => this.end(e), nextQuestionId: () => `${turnId}:${++this.questions}`, lost: (why) => this.lost(why) }
   }
 
   private notice(text: string): void {

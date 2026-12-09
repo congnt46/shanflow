@@ -68,7 +68,7 @@ export class RunCallbackFactory {
       emit: (e) => this.emit(e),
       status: this.seams.status.reporterFor(sessionId),
       requestPermission: (req) => gates.requestPermission(sessionId, projectPath, foreign ? { ...req, foreign } : req),
-      askQuestion: (input, toolUseId) => gates.askQuestion(sessionId, input, toolUseId),
+      askQuestion: (input, toolUseId, signal) => gates.askQuestion(sessionId, input, toolUseId, signal),
       askUserInput: (questions, toolUseId, signal, anchor) =>
         gates.askUserInput(sessionId, questions, toolUseId, { signal, anchor }),
       elicit: (req, signal) => gates.elicit(sessionId, req, signal),

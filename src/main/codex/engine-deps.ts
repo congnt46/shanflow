@@ -24,6 +24,7 @@ export interface CodexEngineDeps {
   guidedThreads?: GuidedThreads | undefined
   launch?: LaunchOverrides | undefined
   remoteIntent?: RemoteIntentStore | undefined
+  modelsFile?: string | undefined
   downloads?: CodexDownloads | undefined
   processTable?: ProcessTable | undefined
   wireTap?: WireTap | undefined

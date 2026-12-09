@@ -42,7 +42,7 @@ function EngineRow({ engine, onOpen }: { engine: AgentEngine; onOpen: (e: AgentE
 export function EnginesListPanel({ onOpen, active }: { onOpen: (e: AgentEngine) => void; active: boolean }) {
   const loadEngineAuth = useStore((s) => s.loadEngineAuth)
   useEffect(() => {
-    if (active) void loadEngineAuth()
+    if (active) void loadEngineAuth('read')
   }, [active, loadEngineAuth])
   useClaudeAccount(active)
   const engines = useStore(useShallow(listed))

@@ -16,6 +16,8 @@ export interface TerminalSlice {
   terminals: Record<string, TerminalInfo[]>
   termSel: TerminalItemRef | null
   termAt: Exclude<InAppPlacement, 'dock'> | null
+  termPop: boolean
+  termBottom: boolean
 
   loadTerminals(projectId: string): Promise<void>
   resyncTerminals(): Promise<void>
@@ -29,6 +31,7 @@ export interface TerminalSlice {
   enterSmartRun(runId: string): void
   backToTermList(): void
   setTermAt(placement: InAppPlacement | null): void
+  showTermBottom(): void
   placeTerminal(m: PlacementMode): void
   toggleTerminalTool(): void
   closeTerminalTool(): void
@@ -38,6 +41,8 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
   terminals: {},
   termSel: null,
   termAt: null,
+  termPop: false,
+  termBottom: false,
 
   loadTerminals: async (projectId) => {
     const list = await api.listTerminals(projectId).catch(() => null)
@@ -102,27 +107,9 @@ export const createTerminalSlice: Slice<TerminalSlice> = (set, get) => ({
   enterTerminal: (terminalId) => enter(set, get, { kind: 'shell', id: terminalId }),
   enterSmartRun: (runId) => enter(set, get, { kind: 'run', id: runId }),
   backToTermList: () => set({ termSel: null, smartRunConfirm: null }),
-  setTermAt: (placement) => {
-    const s = get()
-    log('setTermAt', { placement })
-    const shown = s.termAt === 'full' && placement !== 'full' ? termShown(s) : null
-    if (shown) set({ termSel: refOf(shown) })
-    if (placement === 'dock') {
-      if (s.termAt) set({ termAt: null })
-      return s.revealFacet('terminal')
-    }
-    if (placement === null) return set({ termAt: null })
-    if (termDockShown(s)) s.toggleDockCollapsed()
-    if (placement === 'float') s.showSide()
-    set({ termAt: placement })
-  },
-  placeTerminal: (m) => {
-    log('placeTerminal', { m })
-    const s = get()
-    const shown = termShown(s)
-    if (m === 'window') return void s.placeToolWindow('terminal', shown ? refOf(shown) : undefined)
-    if (m !== 'popover') s.summonTool('terminal', m)
-  },
+  setTermAt: (placement) => setAt(set, get, placement),
+  showTermBottom: () => toBottom(set, get),
+  placeTerminal: (m) => place(set, get, m),
   toggleTerminalTool: () => {
     const s = get()
     if (terminalOnScreen(s)) s.dismissTool('terminal')
@@ -135,6 +122,39 @@ function activeProject(s: ReturnType<StoreGet>): string | undefined {
   return s.sessions.find((x) => x.id === s.activeId)?.projectId
 }
 
+function setAt(set: StoreSet, get: StoreGet, placement: InAppPlacement | null): void {
+  const s = get()
+  log('setTermAt', { placement })
+  const shown = s.termAt === 'full' && placement !== 'full' ? termShown(s) : null
+  if (shown) set({ termSel: refOf(shown) })
+  if (s.termBottom) set({ termBottom: false })
+  if (placement === 'dock') {
+    if (s.termAt) set({ termAt: null })
+    return s.revealFacet('terminal')
+  }
+  if (placement === null) return set({ termAt: null })
+  if (termDockShown(s)) s.toggleDockCollapsed()
+  if (placement === 'float') s.showSide()
+  set({ termAt: placement, termPop: false })
+}
+
+function toBottom(set: StoreSet, get: StoreGet): void {
+  const s = get()
+  log('showTermBottom')
+  const shown = s.termAt === 'full' ? termShown(s) : null
+  if (termDockShown(s)) s.toggleDockCollapsed()
+  set({ termAt: null, termPop: false, termBottom: true, ...(shown ? { termSel: refOf(shown) } : {}) })
+}
+
+function place(set: StoreSet, get: StoreGet, m: PlacementMode): void {
+  log('placeTerminal', { m })
+  const s = get()
+  const shown = termShown(s)
+  if (m === 'window') return void s.placeToolWindow('terminal', shown ? refOf(shown) : undefined)
+  set({ termPop: m === 'popover', ...(m === 'popover' && shown ? { termSel: refOf(shown) } : {}) })
+  s.summonTool('terminal', m === 'popover' ? 'dock' : m)
+}
+
 function enter(set: StoreSet, get: StoreGet, item: TerminalItemRef): void {
   log('enterTermItem', item)
   set({ termSel: item, smartRunConfirm: null })
@@ -145,6 +165,7 @@ function revealAgent(set: StoreSet, get: StoreGet, sessionId: string, terminalId
   const s = get()
   if (s.activeId !== sessionId || s.view !== 'session' || s.sideHidden || inTerminalWindow(s, sessionId)) return
   showQuietly(terminalId)
+  if (s.termPop) return void (terminalOnScreen(s) || s.summonTool('terminal'))
   enter(set, get, { kind: 'shell', id: terminalId })
 }
 

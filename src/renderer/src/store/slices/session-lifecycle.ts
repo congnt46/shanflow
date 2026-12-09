@@ -18,6 +18,7 @@ import { trace } from '../../components/lib/trace'
 import type { StoreGet, StoreSet } from './kit'
 import { seedSendTrust } from './messaging'
 import { keptSessions } from '../kept-sessions'
+import { forgetSessions } from '../forget-sessions'
 import { sessionStatus } from '../session-status'
 import { sessionsForProject, shownTopIds } from '../session-sort'
 import { usage } from '../../usage'
@@ -192,7 +193,10 @@ export function adoptTitleFromPromptImpl(set: StoreSet, id: string, text: string
 }
 
 export async function refreshSessionsImpl(set: StoreSet, get: StoreGet): Promise<void> {
+  const before = get().sessions.map((x) => x.id)
   const fresh = await api.listSessions()
+  const listed = new Set(fresh.map((x) => x.id))
+  forgetSessions(set, get, new Set(before.filter((id) => !listed.has(id))))
   set((s) => {
     const sessions = keptSessions(s.sessions, fresh)
     const sendTrust = seedSendTrust(s.sendTrust, fresh)

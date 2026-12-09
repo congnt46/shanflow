@@ -92,6 +92,7 @@ export interface HandlerContext {
   detectAccount(): Promise<AccountFacts>
   reconcileLocalHistory(): void
   supportedModels(): Promise<SupportedModel[]>
+  recheckClaudeModels(): Promise<SupportedModel[]>
   claudeAuth(): Promise<ClaudeLogin>
   claudeSignIn: ClaudeSignInPort
   contextStats(filters?: ContextFilters): Promise<ContextStats>
@@ -100,7 +101,7 @@ export interface HandlerContext {
 }
 
 export interface ClaudeSignInPort {
-  status(): Promise<ClaudeSignIn | null>
+  status(recheck?: 'read'): Promise<ClaudeSignIn | null>
   signOut(): Promise<boolean>
   startConsole(): Promise<ClaudeSignInOutcome>
   link(): string | null

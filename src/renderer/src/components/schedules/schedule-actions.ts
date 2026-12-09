@@ -5,6 +5,7 @@ import { useStore } from '../../store'
 import { sessionStatus } from '../../store/session-status'
 import { liveRunSession } from '../../store/schedule-selectors'
 import { trace } from '../lib/trace'
+import { focusRowOnMount } from './focus'
 import { deadlineTitle, pendingDeadline } from './list-status'
 import type { RunLive } from './run-outcome'
 import { firstLine, onceWords } from './when-words'
@@ -33,13 +34,13 @@ export const whenSummary = (view: ScheduleView, now: number): string =>
 
 const WAITING: ReadonlySet<SessionStatus> = new Set(['awaiting-permission', 'awaiting-input'])
 
-export function useRunFacts(view: ScheduleView): RunLive & { needTitle?: string | undefined } {
+export function useRunFacts(view: ScheduleView): RunLive & { needTitle?: string | undefined; needAt?: number | undefined } {
   const sid = view.running ? liveRunSession(view) : undefined
   const status = useStore((s) => (sid ? sessionStatus(s, sid) : undefined))
-  const needTitle = useStore((s) =>
-    sid && status && WAITING.has(status) ? deadlineTitle(pendingDeadline(s.threads[sid], s.gateDeadlines)) : undefined
-  )
-  return { status, needTitle, unseen: false }
+  const waits = !!sid && !!status && WAITING.has(status)
+  const needTitle = useStore((s) => (waits && sid ? deadlineTitle(pendingDeadline(s.threads[sid], s.gateDeadlines)) : undefined))
+  const needAt = useStore((s) => (waits && sid ? pendingDeadline(s.threads[sid], s.gateDeadlines)?.at : undefined))
+  return { status, needTitle, needAt, unseen: false }
 }
 
 export function draftOf(view: ScheduleView): ScheduleDraft {
@@ -64,6 +65,7 @@ export interface ScheduleActions {
   duplicate(view: ScheduleView): void
   openRepeat(view: ScheduleView): void
   stop(view: ScheduleView): void
+  setEnabled(view: ScheduleView, on: boolean): void
 }
 
 const HINT_MS = 4000
@@ -91,6 +93,7 @@ export function useScheduleActions(): ScheduleActions {
   const runScheduleNow = useStore((s) => s.runScheduleNow)
   const deleteSchedule = useStore((s) => s.deleteSchedule)
   const openSchedulePopover = useStore((s) => s.openSchedulePopover)
+  const setScheduleEnabled = useStore((s) => s.setScheduleEnabled)
   const openRun = (view: ScheduleView): void => {
     const sid = liveRunSession(view)
     if (sid) void openSession(sid)
@@ -113,6 +116,11 @@ export function useScheduleActions(): ScheduleActions {
     stop: (view) => {
       log('stop-repeat', { id: view.id })
       void deleteSchedule(view.id)
+    },
+    setEnabled: (view, on) => {
+      log(on ? 'resume' : 'pause', { id: view.id })
+      focusRowOnMount(view.id)
+      void setScheduleEnabled(view.id, on)
     }
   }
 }

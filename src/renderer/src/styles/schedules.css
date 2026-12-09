@@ -123,11 +123,15 @@
 }
 .sch-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 190px 34px 22px;
+  grid-template-columns: 14px minmax(0, 1fr) auto 22px;
   align-items: center;
-  column-gap: var(--sp-4);
-  padding: 11px var(--sp-3) 11px var(--sp-4);
+  column-gap: var(--sp-3);
+  padding: 11px var(--sp-3);
   cursor: pointer;
+}
+.sch-row > .gl {
+  display: grid;
+  place-items: center;
 }
 .sch-row + .sch-row {
   border-top: 1px solid var(--border);
@@ -155,9 +159,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.sch-row .nm.q {
-  font-weight: var(--fw-regular);
 }
 .sch-row .sub {
   display: flex;
@@ -194,9 +195,18 @@
   height: 14px;
   font-size: 10px;
 }
-.sch-row .sw {
-  justify-self: end;
+.sch-row .b {
+  align-items: flex-end;
+}
+.sch-row .resume {
   display: inline-flex;
+  visibility: hidden;
+  height: 24px;
+  padding: 0 10px;
+  align-items: center;
+}
+.sch-row.paused:is(:hover, :focus-within) .resume {
+  visibility: visible;
 }
 .sch-row .more {
   display: inline-flex;
@@ -329,27 +339,6 @@
   white-space: nowrap;
 }
 
-.tk-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0 0 var(--sp-3) -6px;
-  padding: 3px 6px;
-  border: 0;
-  background: none;
-  border-radius: var(--r-1);
-  font: inherit;
-  font-size: var(--fs-label);
-  color: var(--text-3);
-  cursor: pointer;
-}
-.tk-back .ic {
-  stroke: currentColor;
-}
-.tk-back:hover {
-  color: var(--text);
-  background: var(--surface-hover);
-}
 .tk-head {
   display: flex;
   align-items: center;
@@ -410,10 +399,25 @@
   width: 13px;
   height: 13px;
 }
+.tk-head h1:focus {
+  outline: none;
+}
 .tk-next {
-  margin-top: 4px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   font-size: var(--fs-label);
   color: var(--text-3);
+}
+.tk-next .now {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+}
+.tk-next .now.need {
+  color: var(--text);
 }
 .tk-lbl {
   margin: var(--sp-6) 0 var(--sp-2);
@@ -761,6 +765,12 @@
   font-family: var(--font-mono);
   color: var(--text-3);
 }
+.sheet.tf .rin-c {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
 .sheet.tf .pick.rin {
   height: calc(30px * var(--ui-k, 1));
   padding: 0 10px;
@@ -815,11 +825,6 @@
   width: 14px;
   height: 14px;
   font-size: 10px;
-}
-.rin-g {
-  padding: 7px 9px 3px;
-  font-size: var(--fs-label);
-  color: var(--text-3);
 }
 .rin-find {
   padding: 2px 4px 4px;

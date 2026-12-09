@@ -17,6 +17,7 @@ import type { AsideSimpleSlice } from './slices/aside-simple'
 import type { SmartRunSlice } from './slices/smartrun'
 import type { SmartRunAgentSlice } from './slices/smartrun-agent'
 import type { TerminalSlice } from './slices/terminal'
+import type { TermLayoutSlice } from './slices/term-layout'
 import type { ShellSlice } from './slices/shell'
 import type { RailSlice } from './slices/rail'
 import type { ProjectFocusSlice } from './slices/project-focus'
@@ -102,6 +103,7 @@ export interface State
     SmartRunSlice,
     SmartRunAgentSlice,
     TerminalSlice,
+    TermLayoutSlice,
     ShellSlice,
     RailSlice,
     ProjectFocusSlice,

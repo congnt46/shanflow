@@ -6,6 +6,7 @@ import type { CarriedConversation } from './engine-carry'
 import type { CarryText } from '../transcript'
 import type { PtyCommand, SignInTerminal } from './pty'
 import type { EngineLimitFeed } from './engine-limit-feed'
+import type { SessionRemotePort } from './session-remote'
 
 export interface ExternalEnginePort {
   readonly engine: ExternalEngine
@@ -19,6 +20,7 @@ export interface ExternalEnginePort {
   signInCommand?(run?: AgyTerminalRun): PtyCommand | undefined
   driveSignInTerminal?(run: AgyTerminalRun, term: SignInTerminal): void
   readonly limitFeed?: EngineLimitFeed | undefined
+  readonly sessionRemote?: SessionRemotePort | undefined
   dropSession(sessionId: string): void
   dispose(): Promise<void> | undefined
 }

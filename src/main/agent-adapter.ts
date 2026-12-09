@@ -3,8 +3,6 @@ export { startTurn, reviveRun } from './agent/turn'
 export { openAsideFork } from './agent/aside-fork'
 export { claudeCrossAgents } from './agent/cross-agent-run'
 
-export { suggestNextPrompt } from './agent/helpers/suggest'
-
 export { testMcpServer, probeMcpServers } from './agent/mcp-status'
 export { readMcpjsonSettingsSources, readSandboxSources } from './agent/settings-sources'
 export { openMcpRosterHandle } from './agent/mcp-roster-handle'
@@ -18,7 +16,10 @@ export {
   claudeAiSignedIn,
   claudeLogin,
   forgetClaudeAccount,
-  isSupportedModel
+  isSupportedModel,
+  keepClaudeProbeAt,
+  refreshClaudeCatalog,
+  refreshStaleClaudeCatalog
 } from './agent/models'
 export { ClaudeSignInService } from './agent/claude-sign-in'
 

@@ -113,8 +113,8 @@ export class ComposerReads {
   public async listCommands(sessionId: string): Promise<SlashCommand[]> {
     const own = this.palette(sessionId)
     if (own) {
-      const skills = await own.port.skills(own.root).catch(() => [])
-      return [...(own.port.commands?.(sessionId) ?? []), ...skills.filter((s) => s.enabled).map(slashSkill)]
+      const rows = (await own.port.skills(own.root, true).catch((): EngineSkill[] => [])).filter((s) => s.enabled).map(slashSkill)
+      return own.port.commands ? own.port.commands(sessionId, rows) : rows
     }
     const warm = this.engine.liveRun(sessionId) ?? this.engine.parkedRun(sessionId)
     const native = warm?.listCommands ? await warm.listCommands() : []
@@ -129,10 +129,6 @@ export class ComposerReads {
         source: c.source,
         kind: c.kind === 'skill' ? ('skill' as const) : ('command' as const)
       }))
-  }
-
-  public suggestPrompt(context: string): Promise<string | null> {
-    return this.ports.agent.suggestPrompt(context, this.ports.settings.getSettings().helperModel)
   }
 
   public async listAgents(sessionId: string): Promise<AgentSummary[]> {

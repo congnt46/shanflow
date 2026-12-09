@@ -7,7 +7,7 @@ export function usePlaceChanges(file: string | null): (m: PlacementMode) => void
   const openReviewWindow = useStore((s) => s.openReviewWindow)
   return (m) => {
     if (m === 'window') void openReviewWindow()
-    else if (m !== 'popover') placeChanges(m, file)
+    else if (m !== 'popover' && m !== 'bottom') placeChanges(m, file)
   }
 }
 

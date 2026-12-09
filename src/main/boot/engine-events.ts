@@ -47,14 +47,6 @@ export function countEngineAuth(engine: AuthFeed, usage: UsageCounter, signedIn:
   })
 }
 
-export function wireMcpRosterEvents(
-  rosters: Partial<Record<AgentEngine, EngineMcpRoster>> | undefined,
-  engines: readonly AuthFeed[],
-  emit: (e: AgentEvent) => void
-): void {
+export function wireMcpRosterEvents(rosters: Partial<Record<AgentEngine, EngineMcpRoster>> | undefined, emit: (e: AgentEvent) => void): void {
   for (const roster of Object.values(rosters ?? {})) roster.onChange(() => emit({ type: 'mcp.rosterChanged' }))
-  for (const engine of engines)
-    engine.onAuthChanged((auth) => {
-      if (auth.state === 'ready') rosters?.[auth.engine]?.preload()
-    })
 }

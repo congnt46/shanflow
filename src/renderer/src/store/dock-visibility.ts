@@ -13,13 +13,15 @@ export function termDockShown(s: TermDockState): boolean {
   return s.panelFacet === 'terminal' && panelOpen(s) && !reviewDockShown(s)
 }
 
-export function terminalOnScreen(s: TermDockState & Pick<State, 'termAt'>): boolean {
-  return s.termAt != null || termDockShown(s)
+export function terminalOnScreen(s: TermDockState & Pick<State, 'termAt' | 'termBottom'>): boolean {
+  return s.termAt != null || s.termBottom || termDockShown(s)
 }
 
 type BrowserDockState = Pick<
   State,
   | 'browserFull'
+  | 'browserFloat'
+  | 'browserPop'
   | 'browserOn'
   | 'panelFacet'
   | 'dockCollapsed'
@@ -31,14 +33,14 @@ type BrowserDockState = Pick<
 >
 
 export function browserOnScreen(s: BrowserDockState): boolean {
-  if (s.browserFull) return true
+  if (s.browserFull || s.browserFloat) return true
   return s.panelFacet === 'browser' && panelOpen(s) && !reviewDockShown(s)
 }
 
 export { browserShownId } from '../components/browser/state/shown'
 
 export function browserPageDocked(s: BrowserDockState): boolean {
-  return !s.browserFull && !!s.activeId && !!s.browserOn[s.activeId] && browserOnScreen(s)
+  return !s.browserFull && !s.browserFloat && !s.browserPop && !!s.activeId && !!s.browserOn[s.activeId] && browserOnScreen(s)
 }
 
 export function isDockShownView(view: State['view']): boolean {
@@ -79,7 +81,9 @@ type RailState = Pick<
   | 'filesAt'
   | 'activeId'
   | 'browserFull'
+  | 'browserFloat'
   | 'termAt'
+  | 'termBottom'
   | 'detailsAt'
   | 'tasksAt'
   | 'asides'
@@ -110,6 +114,7 @@ type SideState = RailState & Pick<State, 'panelFacet'>
 
 const FLOATS: readonly (readonly [PanelFacet, (s: RailState) => boolean])[] = [
   ['terminal', (s) => s.termAt === 'float'],
+  ['browser', (s) => s.browserFloat],
   ['details', (s) => s.detailsAt === 'float'],
   ['changes', (s) => s.reviewFloat],
   ['files', (s) => s.filesAt === 'float'],
@@ -151,12 +156,13 @@ export function shownPanel(s: SideState): { facet: PanelFacet; at: ShownAt } | n
 }
 
 export function sideFree(s: RailState): boolean {
-  const overUp = s.termAt != null || s.detailsAt != null || s.tasksAt != null || s.reviewFloat || s.filesAt === 'float'
+  const overUp =
+    s.termAt != null || s.detailsAt != null || s.tasksAt != null || s.reviewFloat || s.filesAt === 'float' || s.browserFloat
   return s.view === 'session' && !s.sideHidden && !overUp && !panelShown(s)
 }
 
 export function railAway(s: RailState): boolean {
-  return s.railAuto && !s.sideHidden && s.view !== 'files' && !panelShown(s) && !FLOATS.some(([, on]) => on(s))
+  return s.railAuto && !s.sideHidden && s.view !== 'files' && !s.termBottom && !panelShown(s) && !FLOATS.some(([, on]) => on(s))
 }
 
 export function railFloatHeld(s: RailState): boolean {

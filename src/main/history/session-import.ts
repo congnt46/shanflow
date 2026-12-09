@@ -96,7 +96,7 @@ export class ExternalSessionImport {
   private follow(agentSessionId: string, project: Project, since: number, attempt: number): void {
     const delay = RELIST_MS[Math.min(attempt, RELIST_MS.length - 1)]
     const timer = setTimeout(async () => {
-      if (!this.listed(agentSessionId)) await this.project(project, true)
+      if (!this.listed(agentSessionId)) await this.project(project, false)
       if (this.listed(agentSessionId) || this.now() - since >= RELIST_FOR_MS || !this.following.has(agentSessionId)) {
         this.following.delete(agentSessionId)
         return

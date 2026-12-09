@@ -41,7 +41,8 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       liveMode: true,
       efforts: ['low', 'medium', 'high', 'extra', 'max', 'ultra'],
       steer: { lands: 'settle', withdrawable: true },
-      lists: 'claude-disk',
+      skills: 'claude-disk',
+      mcp: 'claude-disk',
       asides: true,
       rewind: true,
       fork: true,
@@ -66,7 +67,8 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       liveMode: false,
       efforts: ['low', 'medium', 'high', 'extra', 'ultra'],
       steer: { lands: 'fold', withdrawable: false },
-      lists: 'engine',
+      skills: 'engine',
+      mcp: 'engine',
       asides: true,
       rewind: true,
       fork: true,
@@ -91,7 +93,8 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       liveMode: true,
       efforts: ['low', 'medium', 'high', 'extra'],
       steer: { lands: 'fold', withdrawable: false },
-      lists: 'none',
+      skills: 'engine',
+      mcp: 'none',
       asides: true,
       rewind: true,
       fork: true,
@@ -101,7 +104,7 @@ export const ENGINES: Readonly<Record<AgentEngine, EngineEntry>> = {
       nests: true,
       subAgents: true,
       idleCompact: false,
-      remote: false
+      remote: 'session-command'
     }
   }
 }

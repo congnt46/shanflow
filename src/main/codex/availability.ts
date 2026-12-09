@@ -101,6 +101,10 @@ export class CodexAvailability {
     this.write({ state: 'rejected', detail: undefined })
   }
 
+  public loginReplaced(): void {
+    this.rejectedGeneration = 0
+  }
+
   public plan(planType: PlanType | null): void {
     if (planType !== null) this.write({ plan: planLabel(planType) })
   }

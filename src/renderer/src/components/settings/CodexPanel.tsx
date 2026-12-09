@@ -21,7 +21,7 @@ export function CodexPanel({ project, active }: { project?: Project | undefined;
   const auth = useStore((s) => s.engineAuth.codex)
   const loadEngineAuth = useStore((s) => s.loadEngineAuth)
   useEffect(() => {
-    if (active) void loadEngineAuth()
+    if (active) void loadEngineAuth(undefined, 'codex')
   }, [loadEngineAuth, active])
   useEngineRecheck(true, active)
 

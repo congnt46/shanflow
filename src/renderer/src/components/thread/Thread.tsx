@@ -100,7 +100,12 @@ export function Thread({ sessionId }: { sessionId: string }) {
                   onJump={scroll.jumpToPrompt}
                 />
               )}
-              <SessionFind sessionId={sessionId} colRef={colRef} reveal={scroll.revealElement} />
+              <SessionFind
+                sessionId={sessionId}
+                colRef={colRef}
+                reveal={scroll.revealElement}
+                showWhole={scroll.showWhole}
+              />
               <div className="col" ref={colRef}>
                 <div className="col-flow">
                   <HistoryNotices sessionId={sessionId} />

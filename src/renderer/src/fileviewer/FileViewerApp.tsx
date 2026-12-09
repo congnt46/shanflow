@@ -13,7 +13,7 @@ import {
 } from './FileBody'
 import { formatBytes } from './bytes'
 import { FactDot } from '../components/lib/FactDot'
-import { FindBar } from './FindBar'
+import { ViewerFindBar, useViewerFind } from './ViewerFind'
 import { useContentZoom } from './useContentZoom'
 import { ZoomBadge } from './ZoomBadge'
 import { ZoomPill } from './ImageTools'
@@ -45,7 +45,6 @@ const compareId = (path: string, branch: string): string => `${path}\0vs\0${bran
 export function FileViewerApp(): React.JSX.Element {
   const [tabs, setTabs] = useState<Tab[]>([])
   const [activeId, setActiveId] = useState<string | null>(null)
-  const [findOpen, setFindOpen] = useState(false)
   const [project, setProject] = useState<ViewerProject | null>(null)
   const [maximized, setMaximized] = useState(false)
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -65,6 +64,7 @@ export function FileViewerApp(): React.JSX.Element {
   )
   const image = useImageZoom(bodyRef, activeId ?? '')
   const picture = content?.kind === 'image'
+  const find = useViewerFind({ content, rk, raw: !!active?.raw, preview: !!active?.preview }, bodyRef)
 
   async function openTab(req: FileOpenRequest & { path: string }): Promise<void> {
     {
@@ -178,12 +178,12 @@ export function FileViewerApp(): React.JSX.Element {
   useKeyRouter(
     VIEWER_BINDINGS,
     {
-      findOpen,
+      findOpen: find.isOpen,
       tabIds: tabs.map((t) => t.id),
       activeTab: activeId,
       selectTab,
-      openFind: () => setFindOpen(true),
-      closeFind: () => setFindOpen(false),
+      openFind: find.open,
+      closeFind: find.close,
       resetZoom: picture ? image.toFit : resetZoom,
       stepZoom: picture ? image.step : stepZoom,
       closeTab: () => closeTab(activeId),
@@ -300,7 +300,7 @@ export function FileViewerApp(): React.JSX.Element {
         )}
         <div className="fv-bodywrap" hidden={comparing}>
           <div className="fv-body" ref={bodyRef}>
-            {findOpen && <FindBar onClose={() => setFindOpen(false)} />}
+            <ViewerFindBar find={find} />
             {active && !comparing && (
               <div className="fv-zoom" style={zoomStyle}>
                 <FileBody
@@ -309,6 +309,7 @@ export function FileViewerApp(): React.JSX.Element {
                   raw={active.raw}
                   preview={active.preview}
                   scrollRef={bodyRef}
+                  find={find.text}
                   canWebview
                   noVirtual={zoom !== 1}
                   image={image}

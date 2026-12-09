@@ -31,8 +31,9 @@ export function resolveAndNote(
   path: string
 ): string {
   const sess = s.sessions.find((x) => x.id === s.activeId)
-  if (sess) s.noteRecentFile(sess.projectId, path, 'viewed')
-  return resolveActive(s, path)
+  const abs = resolveActive(s, path)
+  if (sess) void api.pathKind(abs).then((k) => k === 'file' && s.noteRecentFile(sess.projectId, path, 'viewed'))
+  return abs
 }
 
 export function viewerProject(s: Pick<State, 'sessions' | 'projects' | 'activeId'>): ViewerProject | undefined {

@@ -229,6 +229,10 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
       log('chord', { chord: '⌘W', action: 'closeSurface', surface: 'panel' })
       return s.toggleDockCollapsed()
     }
+    if (s.termBottom && s.view === 'session') {
+      log('chord', { chord: '⌘W', action: 'closeSurface', surface: 'terminalBottom' })
+      return s.closeTerminalTool()
+    }
     log('chord', { chord: '⌘W', action: 'noSurface' })
     if (!localStorage.getItem('cmdWHintShown')) {
       localStorage.setItem('cmdWHintShown', '1')
@@ -244,7 +248,7 @@ export const createShellSlice: Slice<ShellSlice> = (set, get) => ({
     api.confirmQuit(action).catch(() => {})
   },
   dismissQuitSheet: () => {
-    set({ quitSheet: null })
+    set({ quitSheet: null, updateRestarting: false })
     api.dismissQuit().catch(() => {})
   }
 })

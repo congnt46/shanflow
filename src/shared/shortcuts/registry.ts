@@ -97,7 +97,6 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: 'newline', label: 'New Line', group: 'composer', mac: [{ key: 'Enter', shift: true }, { key: 'Enter', alt: true }] },
   { id: 'composerScroll', label: 'Scroll the Thread', group: 'composer', mac: [{ key: 'PageUp' }, { key: 'PageDown' }] },
   { id: 'history', label: 'Previous / Next Prompt', group: 'composer', mac: [], gesture: { mac: '↑ ↓', win: 'Up Down' } },
-  { id: 'acceptSuggestion', label: 'Accept the Suggestion', group: 'composer', mac: [{ key: 'Tab' }, { key: 'ArrowRight' }] },
   { id: 'picker', label: 'Open a Picker', group: 'composer', mac: [], gesture: { mac: '/ @ # $', win: '/ @ # $' }, synonyms: ['slash', 'mention', 'command'] },
   { id: 'pickerInsert', label: 'Insert the Picked Item', group: 'composer', mac: [ENTER, { key: 'Tab' }] },
   { id: 'undoRestore', label: 'Take Back a Restored Draft', group: 'composer', mac: [{ ...A, key: 'z' }], synonyms: ['undo'] },

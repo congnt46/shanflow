@@ -214,6 +214,7 @@ export class CodexRun implements AgentRun {
     this.returned = this.parts.steer.returnUnfolded()
     this.parts.subAgents.settleStopped()
     this.reported = this.parts.outcomes.turnEnded(turn, work)
+    if (turn.status !== 'completed') this.stopFlow = this.parts.stopper.stopChildren()
     this.end()
   }
 

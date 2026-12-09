@@ -59,7 +59,7 @@ export const REPORT_CODE_REVIEW_TOOLS: readonly AppToolDef[] = [
   {
     name: 'report_code_review',
     description:
-      "Shows your code review to the user as a Code review card they can fix from. Consider it when the user asks you to review code: their uncommitted changes, a branch or merge request, or a commit.\nThe code needs to be in this folder. If a merge request's branch isn't, fetch it first.\nRead the change, then call this once with what you found, most important first, each on a file and line. If nothing is worth fixing, call it with no findings. The card lists the findings, so your reply needn't repeat them.\nAfter you fix findings, call it again with the same `target` and only `outcomes`: each finding's id with fixed, no_change_needed or skipped.",
+      "Shows your code review to the user as a Code review card they can fix from. Use it only when the request asks you to report the review with this tool; a review asked for in other words, or one you start yourself, is a written answer.\nThe code needs to be in this folder. If a merge request's branch isn't, fetch it first.\nRead the change, then call this once with what you found, most important first, each on a file and line. If nothing is worth fixing, call it with no findings. The card shows each finding's title, place and summary, so listing them again in your reply repeats it; a line or two on the overall verdict is enough.\nAfter you fix findings, call it again with the same `target` and only `outcomes`: each finding's id with fixed, no_change_needed or skipped.",
     shape: REPORT_CODE_REVIEW_SHAPE,
     annotations: { title: 'Code review', readOnlyHint: true, openWorldHint: false },
     alwaysLoad: true
@@ -70,6 +70,8 @@ const NOTHING =
   'Error: nothing was shown. Call report_code_review with `findings` (an empty list when nothing is worth fixing), or with the same `target` and only `outcomes` after a fix.'
 const NONE_VALID =
   'Error: no finding could be shown, so nothing was. Each finding needs a title, a file, a line (from 1) and a summary. Call report_code_review again with them.'
+const VERDICT =
+  "The user sees these findings on the card, just above your reply, so your reply needn't describe them again: a line or two on the overall verdict, such as whether the change is ready to merge, is enough."
 const REREPORT =
   'After you fix any of them, call report_code_review again with the same `target` and only `outcomes`: each id with fixed, no_change_needed or skipped.'
 const OUTCOME_WORDS: Record<CodeReviewOutcome, string> = {
@@ -101,6 +103,7 @@ export function codeReviewReply(args: Record<string, unknown>): string {
             `${plural(left, 'finding')} left out: each needs a title, a file, a line and a summary, and at most ${MAX_REVIEW_FINDINGS} are shown.`
           ]
         : []),
+      VERDICT,
       REREPORT
     ].join('\n')
   }

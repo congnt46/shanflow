@@ -11,6 +11,7 @@ import { stepZoom } from './fontScale'
 import { RAIL_ORDER, activateRail, type RailTarget } from './rail'
 import { browserBindings, zoomFocusedPage } from './components/browser/browserKeys'
 import { openRecent } from './components/titlebar/recent-roster'
+import { openPanelSwitcher } from './components/lib/placement/ItemSwitcher'
 import { focusShownTerminal } from './components/dock/terminal/termFocus'
 import { goToWaiting, lastSession, renameActive, revealSession, stepWorkspace } from './session-nav'
 import { stepPlace } from './place-nav'
@@ -127,7 +128,7 @@ export const bindings: Bindings<AppState> = {
   'session.next': { run: (s) => stepPlace(s, 1, true) },
   'workspace.prev': { run: (s) => stepWorkspace(s, -1) },
   'workspace.next': { run: (s) => stepWorkspace(s, 1) },
-  'session.last': { run: (s, e) => void (e?.repeat || lastSession(s)) },
+  'session.last': { run: (s, e) => void (openPanelSwitcher(-1) || e?.repeat || lastSession(s)) },
   revealSession: { when: (s) => !overlayAbove(s), run: (s) => revealSession(s) },
   rename: { when: (s) => s.view === 'session' && !!s.activeId, run: renameActive },
   sidePanel: { run: (s) => s.pressSideToggle() },
@@ -140,7 +141,7 @@ export const bindings: Bindings<AppState> = {
   searchAll: { run: openSearch },
   insights: { run: (s) => s.openDashboard() },
   scheduled: { run: (s) => s.openSchedules() },
-  recent: { run: (s) => openRecent(s.lastSessionId) },
+  recent: { run: (s) => void (openPanelSwitcher(1) || openRecent(s.lastSessionId)) },
   attach: { when: (s) => s.view === 'session' || s.view === 'new', run: (s) => s.requestComposer('attach') },
   waiting: { run: goToWaiting },
   asides: {

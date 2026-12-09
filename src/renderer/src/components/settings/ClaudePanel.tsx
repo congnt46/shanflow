@@ -1,4 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { useEffect } from 'react'
 import { AUTO_COMPACT_DEFAULT_AT, type ModelId, type Project, type ThinkingMode } from '@shared/protocol'
 import { useStore } from '../../store'
 import { claudeNeedsSetUp, claudeSignedOut } from '../../store/sign-in-state'
@@ -146,6 +147,14 @@ function CompactionRows() {
 
 export function ClaudePanel({ project, active }: { project?: Project | undefined; active: boolean }) {
   useClaudeAccount(active)
+  const setSupportedModels = useStore((s) => s.setSupportedModels)
+  useEffect(() => {
+    if (active)
+      window.api
+        .recheckClaudeModels()
+        .then((m) => m.length > 0 && setSupportedModels(m))
+        .catch(() => {})
+  }, [active, setSupportedModels])
   return (
     <>
       <EngineHead engine="claude" />

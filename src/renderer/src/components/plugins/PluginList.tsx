@@ -22,7 +22,7 @@ export interface PluginListProps {
 
 const isFocus = (p: PluginView, focus: string | undefined): boolean => focus !== undefined && (p.id === focus || p.name === focus)
 
-function Whole({ state, onInstall }: Pick<PluginListProps, 'state' | 'onInstall'>) {
+function Whole({ state, onInstall, canInstall }: Pick<PluginListProps, 'state' | 'onInstall'> & { canInstall: boolean }) {
   if (state.failed !== null)
     return (
       <div className="plg-whole">
@@ -37,9 +37,11 @@ function Whole({ state, onInstall }: Pick<PluginListProps, 'state' | 'onInstall'
   return (
     <div className="plg-whole">
       <b>No plugins installed</b>
-      <button type="button" className="btn" onClick={onInstall}>
-        Install plugin
-      </button>
+      {canInstall && (
+        <button type="button" className="btn" onClick={onInstall}>
+          Install plugin
+        </button>
+      )}
     </div>
   )
 }
@@ -52,6 +54,7 @@ export function PluginList({ engine, state, focus, onInstall, onUninstall, onTru
   const landed = useRef<string | undefined>(undefined)
   const markets = state.roster?.marketplaces ?? []
   const all = markets.flatMap((m) => m.plugins)
+  const canInstall = state.roster?.capabilities.catalog !== false
 
   useEffect(() => {
     const target = landed.current === focus ? undefined : all.find((p) => isFocus(p, focus))
@@ -67,7 +70,7 @@ export function PluginList({ engine, state, focus, onInstall, onUninstall, onTru
     return () => clearTimeout(t)
   }, [marked])
 
-  if (!state.roster || (all.length === 0 && !markets.some((m) => m.failure))) return <Whole state={state} onInstall={onInstall} />
+  if (!state.roster || (all.length === 0 && !markets.some((m) => m.failure))) return <Whole state={state} onInstall={onInstall} canInstall={canInstall} />
 
   const toggle = (id: string): void =>
     setOpened((o) => {
@@ -85,9 +88,11 @@ export function PluginList({ engine, state, focus, onInstall, onUninstall, onTru
         {all.length > FILTER_PAST && (
           <FilterField icon placeholder="Filter plugins" aria-label="Filter plugins" value={q} onChange={(e) => setQ(e.target.value)} onClear={() => setQ('')} />
         )}
-        <button type="button" className="btn" onClick={onInstall}>
-          Install plugin
-        </button>
+        {canInstall && (
+          <button type="button" className="btn" onClick={onInstall}>
+            Install plugin
+          </button>
+        )}
       </div>
       <p className="plg-reach">{REACH}</p>
       {groups.length === 0 && <p className="plg-none">No plugins match “{q}”.</p>}

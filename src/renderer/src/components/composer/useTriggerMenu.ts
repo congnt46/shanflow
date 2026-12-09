@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
-import { activeLists } from '../../store/context-window'
+import { activeCaps } from '../../store/context-window'
 import { useStore } from '../../store'
 import { shownStatuses } from '../../store/session-status'
 import { messagingProjectScope, type AgentEngine, type AgentSummary, type PaletteItem, type SlashCommand, type TerminalInfo } from '@shared/protocol'
@@ -59,7 +59,7 @@ export function useTriggerMenu(
   const allSessions = useStore((s) => s.sessions)
   const liveCommands = useStore((s) => (activeId ? s.commands[activeId] : undefined))
   const seedCommands = useStore((s) => s.seedCommands)
-  const readsFresh = useStore((s) => activeLists(s) !== 'claude-disk')
+  const readsFresh = useStore((s) => activeCaps(s).skills !== 'claude-disk')
   const paletteRef = useRef<PaletteItem[]>([])
   const agentsRef = useRef<AgentSummary[]>([])
   const terminalsRef = useRef<TerminalInfo[]>([])
@@ -101,7 +101,8 @@ export function useTriggerMenu(
 
   useEffect(() => {
     if (newProjectId) {
-      window.api.listProjectPalette(newProjectId, engine).then((p) => (paletteRef.current = p)).catch(keepPriorListOnFailure)
+      if (engine !== 'claude') paletteRef.current = []
+      else window.api.listProjectPalette(newProjectId, engine).then((p) => (paletteRef.current = p)).catch(keepPriorListOnFailure)
       return
     }
     if (!activeId) return

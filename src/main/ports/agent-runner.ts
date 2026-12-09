@@ -27,7 +27,6 @@ export interface AgentTurns {
 }
 
 export interface AgentDrafts {
-  suggestPrompt(context: string, model?: ModelId): Promise<string | null>
   draftCommitMessage(
     ctx: { diff: string; recentSubjects: string[] },
     model?: ModelId

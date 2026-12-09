@@ -15,7 +15,6 @@ export function composerHandlers(
   | 'listFiles'
   | 'listProjectPalette'
   | 'listProjectFiles'
-  | 'suggestPrompt'
   | AsideCommand
 > {
   return {
@@ -31,7 +30,6 @@ export function composerHandlers(
     listProjectPalette: (projectId: string, engine?: AgentEngine) => ctx.manager.composerReads.listProjectPalette(projectId, engine),
     listProjectFiles: (projectId: string, query: string, dirs?: string[]) =>
       ctx.manager.composerReads.listProjectFiles(projectId, query, dirs),
-    suggestPrompt: (context: string) => ctx.manager.composerReads.suggestPrompt(context),
     ...asideHandlers(ctx)
   }
 }

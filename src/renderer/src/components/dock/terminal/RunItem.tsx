@@ -1,16 +1,13 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ReactNode } from 'react'
-import type { InAppPlacement, SmartRunView } from '@shared/protocol'
+import type { SmartRunView } from '@shared/protocol'
 import { useStore } from '../../../store'
-import { overlayAbove } from '../../../store/surface-ladder'
-import { PlacementShell } from '../../lib/placement/PlacementShell'
-import { RenameableName } from '../../lib/RenameableName'
+import type { InWindowPlacement } from '../../lib/placement/mode'
 import { RunOutput, type RunOutputPart } from '../../smartrun/RunOutput'
 import { asksFirst } from '../../smartrun/runMeta'
 import { RunHeadButtons, RunHeadState } from '../../smartrun/RunHead'
 import { SecondConfirm } from '../../smartrun/SecondConfirm'
-import { focusComposer, TERMINAL_MODES } from './terminalTool'
-import { ItemHead } from './ItemHead'
+import { TermItemShell } from './TermItemShell'
 
 function useRunParts(run: SmartRunView): RunOutputPart[] {
   const output = useStore((s) => s.smartRunOutput[run.id])
@@ -30,62 +27,56 @@ function endedTail(run: SmartRunView): string | undefined {
   return last.stopped ? 'stopped' : `process ended · exit ${last.exitCode ?? '?'}`
 }
 
-export function RunItem({ placement, run, aside }: { placement: InAppPlacement; run: SmartRunView; aside?: ReactNode }): React.JSX.Element {
-  const updateSmartRun = useStore((s) => s.updateSmartRun)
+export function RunItem({
+  placement,
+  wide,
+  run,
+  aside
+}: {
+  placement: InWindowPlacement
+  wide: boolean
+  run: SmartRunView
+  aside?: ReactNode
+}): React.JSX.Element {
   const runSmartRun = useStore((s) => s.runSmartRun)
   const stopSmartRun = useStore((s) => s.stopSmartRun)
   const restartSmartRun = useStore((s) => s.restartSmartRun)
   const openRunAddress = useStore((s) => s.openRunAddress)
   const openSmartRun = useStore((s) => s.openSmartRun)
   const openSmartRunConfirm = useStore((s) => s.openSmartRunConfirm)
-  const placeTerminal = useStore((s) => s.placeTerminal)
-  const backToTermList = useStore((s) => s.backToTermList)
-  const closeTerminalTool = useStore((s) => s.closeTerminalTool)
   const pending = useStore((s) => s.smartRunPending[run.id])
   const confirming = useStore((s) => s.smartRunConfirm === run.id && s.smartRunPopup !== run.id)
   const parts = useRunParts(run)
   const live = run.status === 'running'
 
   return (
-    <PlacementShell
-      overlayAbove={() => overlayAbove(useStore.getState())}
-      className="term-detail run-detail"
+    <TermItemShell
       placement={placement}
-      allowedModes={TERMINAL_MODES}
-      onPlacement={placeTerminal}
-      widthTool="terminal"
-      label="Terminal"
-      title={null}
-      itemHead={
-        <ItemHead
-          buttons={
-            <RunHeadButtons
-              run={run}
-              pending={pending}
-              handlers={{
-                onRun: () => (asksFirst(run) ? openSmartRunConfirm(run.id) : runSmartRun(run.id)),
-                onStop: () => stopSmartRun(run.id),
-                onRestart: () => restartSmartRun(run.id),
-                onEdit: () => openSmartRun(run.id)
-              }}
-            />
-          }
-        >
-          {live && <span className="glyph run" role="img" aria-label="running" data-tip="Running" />}
-          <RenameableName name={run.name} editTitle="Rename run" onCommit={(name) => updateSmartRun(run.id, { name })} />
-          <RunHeadState run={run} pending={pending} className="run-state" onOpenAddress={openRunAddress} />
-        </ItemHead>
+      wide={wide}
+      aside={aside}
+      className="run-detail"
+      name={
+        <span className="nm">
+          <span className="pname">{run.name}</span>
+        </span>
       }
-      dockFocusRing
-      onDockEscape={focusComposer}
-      {...(placement === 'full' ? { aside } : { backLabel: 'Terminal', backTitle: 'Back to Terminal', onBack: backToTermList })}
-      closeInDock
-      onClose={closeTerminalTool}
-      closeTitle="Close"
+      state={<RunHeadState run={run} pending={pending} className="run-state" onOpenAddress={openRunAddress} />}
+      buttons={
+        <RunHeadButtons
+          run={run}
+          pending={pending}
+          handlers={{
+            onRun: () => (asksFirst(run) ? openSmartRunConfirm(run.id) : runSmartRun(run.id)),
+            onStop: () => stopSmartRun(run.id),
+            onRestart: () => restartSmartRun(run.id),
+            onEdit: () => openSmartRun(run.id)
+          }}
+        />
+      }
     >
       <div className="term-stage run-stage">
         {confirming ? <SecondConfirm run={run} /> : <RunOutput key={run.id} parts={parts} tail={endedTail(run)} live={live} />}
       </div>
-    </PlacementShell>
+    </TermItemShell>
   )
 }

@@ -1,9 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useRef } from 'react'
 import type { RemoteSyncReason, RemoteSyncStatus } from '@shared/protocol'
+import { capsOf } from '@shared/engines'
 import { useStore } from '../../store'
+import { sessionEngineOf } from '../../store/context-window'
 import { remoteStatusOf } from '../../store/remote-status'
 import { useCopyFeedback } from '../lib/clipboard'
+import { QrMark } from '../lib/QrMark'
 import { Check, Copy } from '../icons'
 import { CodexPairing } from './CodexPairing'
 
@@ -40,7 +43,8 @@ const READINGS: Record<RemoteSyncReason, string> = {
   'engine-unsupported': 'Phone control isn’t available for this session.',
   'chatgpt-sign-in': 'Phone control needs a ChatGPT sign-in for Codex.',
   'policy-disabled': 'Your organization has turned off phone control.',
-  'codex-unavailable': 'Codex couldn’t start phone control. Try again.'
+  'codex-unavailable': 'Codex couldn’t start phone control. Try again.',
+  'command-refused': 'Phone control didn’t turn on. Try again.'
 }
 
 const CODEX_READINGS: Partial<Record<RemoteSyncReason, string>> = {
@@ -48,15 +52,26 @@ const CODEX_READINGS: Partial<Record<RemoteSyncReason, string>> = {
   stopped: 'Phone control ended.'
 }
 
-function reading(status: RemoteSyncStatus): string {
+const AGY_READINGS: Partial<Record<RemoteSyncReason, string>> = {
+  'engine-unsupported': 'This Antigravity sign-in can’t share sessions. It needs a Google account.',
+  'command-refused': 'Antigravity didn’t turn on phone control. Try again.',
+  stopped: 'Phone control ended.'
+}
+const AGY_DISCLOSURE = 'Sends this conversation to Antigravity on the web, so you can follow and reply from your phone. Needs the same Google account.'
+const AGY_LINK = 'Open this link on your phone, signed in to the same Google account.'
+const AGY_NO_LINK = 'Open Antigravity on the web on your phone, signed in to the same Google account.'
+
+function reading(status: RemoteSyncStatus, agy: boolean): string {
   const reason = status.reason ?? 'stopped'
-  return (status.scope === 'machine' ? CODEX_READINGS[reason] : undefined) ?? READINGS[reason]
+  const over = status.scope === 'machine' ? CODEX_READINGS : agy ? AGY_READINGS : {}
+  return over[reason] ?? READINGS[reason]
 }
 
-function note(status: RemoteSyncStatus): string | null {
+function note(status: RemoteSyncStatus, agy: boolean): string | null {
   if (status.state === 'connecting') return 'Connecting…'
   if (status.state === 'reconnecting') return 'Reconnecting…'
-  if (status.state === 'error') return reading(status)
+  if (status.state === 'error') return reading(status, agy)
+  if (agy) return status.state === 'off' ? AGY_DISCLOSURE : status.url ? AGY_LINK : AGY_NO_LINK
   if (status.view === 'resumed') return 'Picked up where you left off.'
   if (status.view === 'fresh')
     return 'Started a fresh view on your phone — nothing was lost from this session.'
@@ -66,6 +81,7 @@ function note(status: RemoteSyncStatus): string | null {
 export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.Element {
   const status = useStore((s) => remoteStatusOf(s, sessionId))
   const machine = status.scope === 'machine'
+  const agy = useStore((s) => capsOf(sessionEngineOf(s, sessionId)).remote === 'session-command')
   const noChatGpt = useStore((s) => {
     const account = s.engineAuth.codex?.account
     return machine && account !== undefined && account !== 'chatgpt'
@@ -74,7 +90,6 @@ export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.El
   const stop = useStore((s) => s.stopRemoteSync)
   const focus = useStore((s) => s.remoteFocus)
   const focused = useStore((s) => s.remoteFocused)
-  const { copied, copy } = useCopyFeedback(() => status.url ?? '')
   const ref = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!focus) return
@@ -84,7 +99,7 @@ export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.El
   }, [focus, focused])
   const checked = status.state !== 'off' && (machine || status.state !== 'error')
   const on = status.state === 'connected'
-  const line = note(status)
+  const line = note(status, agy)
   return (
     <>
       <div className={`dtl-row rc${on ? ' on' : ''}`}>
@@ -108,17 +123,29 @@ export function RemoteSwitch({ sessionId }: { sessionId: string }): React.JSX.El
       </div>
       {line && <p className="dtl-note">{line}</p>}
       {on && machine && <CodexPairing status={status} />}
-      {on && !machine && status.url && (
-        <div className="dtl-rc-more">
-          <span className="dtl-rc-url">
-            <span className="u">{status.url}</span>
-            <a href={status.url} target="_blank" rel="noreferrer" data-tip="Open in browser" aria-label="Open in browser">
-              <ExtGlyph />
-            </a>
-            <button type="button" className={copied ? 'flash' : undefined} data-tip="Copy link" aria-label="Copy link" onClick={copy}>
-              {copied ? <Check /> : <Copy />}
-            </button>
-          </span>
+      {on && !machine && status.url && <LinkRow url={status.url} qr={agy} />}
+    </>
+  )
+}
+
+function LinkRow({ url, qr }: { url: string; qr: boolean }): React.JSX.Element {
+  const { copied, copy } = useCopyFeedback(() => url)
+  return (
+    <>
+      <div className="dtl-rc-more">
+        <span className="dtl-rc-url">
+          <span className="u">{url}</span>
+          <a href={url} target="_blank" rel="noreferrer" data-tip="Open in browser" aria-label="Open in browser">
+            <ExtGlyph />
+          </a>
+          <button type="button" className={copied ? 'flash' : undefined} data-tip="Copy link" aria-label="Copy link" onClick={copy}>
+            {copied ? <Check /> : <Copy />}
+          </button>
+        </span>
+      </div>
+      {qr && (
+        <div className="dtl-rc-more dtl-rc-qr">
+          <QrMark text={url} />
         </div>
       )}
     </>

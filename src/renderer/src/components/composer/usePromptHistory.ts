@@ -5,8 +5,9 @@ import { trace } from '../lib/trace'
 
 const log = trace('composer')
 
-export function usePromptHistory(io: {
-  getText(): string
+export function usePromptHistory<D>(io: {
+  stash(): D
+  unstash(draft: D): void
   setText(v: string): void
 }): {
   navHistory(dir: number): boolean
@@ -14,7 +15,7 @@ export function usePromptHistory(io: {
   reset(): void
 } {
   const histOffset = useRef(0)
-  const draft = useRef('')
+  const draft = useRef<D | null>(null)
 
   function getHistory(): string[] {
     const s = useStore.getState()
@@ -33,19 +34,19 @@ export function usePromptHistory(io: {
     const history = getHistory()
     if (!history.length) return false
     let off = histOffset.current
-    if (off === 0 && dir > 0) draft.current = io.getText()
+    if (off === 0 && dir > 0) draft.current = io.stash()
     off = dir > 0 ? Math.min(history.length, off + 1) : Math.max(0, off - 1)
     histOffset.current = off
-    const value = off === 0 ? draft.current : (history[history.length - off] ?? '')
     log('history-nav', { dir: dir > 0 ? 'up' : 'down', offset: off, total: history.length })
-    io.setText(value)
+    if (off === 0) io.unstash(draft.current as D)
+    else io.setText(history[history.length - off] ?? '')
     return true
   }
 
   const atLive = useCallback(() => histOffset.current === 0, [])
   const reset = useCallback(() => {
     histOffset.current = 0
-    draft.current = ''
+    draft.current = null
   }, [])
 
   return { navHistory, atLive, reset }

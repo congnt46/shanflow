@@ -15,6 +15,7 @@ const DIR_KEYS = ['directory_path', 'directory', 'dir', 'path'] as const
 const COMMAND_KEYS = ['command_line', 'commandLine', 'command', 'cmd'] as const
 const QUERY_KEYS = ['query', 'pattern', 'q'] as const
 const URL_KEYS = ['url', 'uri'] as const
+const SKILL_TOOLS: ReadonlySet<string> = new Set(['skill_lookup', 'lookup_skill'])
 
 const isRecord = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -73,6 +74,7 @@ export function toolRefOf(p: AcpPayload, overrides: AgyProfile['toolNames']): To
   const input: Json = isRecord(p.rawInput) ? p.rawInput : {}
   const mcp = mcpOf(p.name)
   if (mcp) return { name: mcp.tool, serverName: mcp.server, args: input }
+  if (p.name !== undefined && SKILL_TOOLS.has(p.name)) return { name: p.name, args: input }
   const path = p.locations[0]?.path ?? diffOf(p.content)?.path ?? firstString(input, PATH_KEYS) ?? ''
   const build = BUILD[kindOf(p, overrides)]
   return build ? build(p, input, path) : { name: p.name ?? p.kind, args: { ...input, title: p.title } }

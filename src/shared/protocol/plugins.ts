@@ -43,7 +43,7 @@ export interface PluginMarketplace<P> {
 export interface PluginRoster {
   engine: AgentEngine
   marketplaces: Array<PluginMarketplace<PluginView>>
-  capabilities: { hookTrust: boolean }
+  capabilities: { hookTrust: boolean; catalog?: false }
 }
 
 export interface PluginOffer {

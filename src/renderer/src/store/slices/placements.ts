@@ -10,7 +10,8 @@ const log = trace('store')
 const KEY = 'toolPlacements'
 const IN_APP: readonly InAppPlacement[] = ['float', 'dock', 'full']
 
-export type ToolPlacements = Record<ToolId, InAppPlacement>
+export type ToolPlacement = InAppPlacement | 'bottom'
+export type ToolPlacements = { [T in ToolId]: T extends 'terminal' ? ToolPlacement : InAppPlacement }
 
 const FIRST_PLACEMENT: Partial<Record<ToolId, InAppPlacement>> = { files: 'full', changes: 'full' }
 
@@ -21,19 +22,19 @@ export function readPlacements(): ToolPlacements {
   } catch {
     saved = {}
   }
-  const out = {} as ToolPlacements
+  const out = {} as Record<ToolId, ToolPlacement>
   for (const t of TOOL_IDS) {
     const p = saved[t]
-    out[t] = IN_APP.includes(p as InAppPlacement) ? (p as InAppPlacement) : (FIRST_PLACEMENT[t] ?? 'dock')
+    out[t] = IN_APP.includes(p as InAppPlacement) || (t === 'terminal' && p === 'bottom') ? (p as ToolPlacement) : (FIRST_PLACEMENT[t] ?? 'dock')
   }
-  return out
+  return out as ToolPlacements
 }
 
 export interface PlacementsSlice {
   placements: ToolPlacements
   sideTool: ToolId | null
-  rememberPlacement(tool: ToolId, placement: InAppPlacement): void
-  summonTool(tool: ToolId, placement?: InAppPlacement): void
+  rememberPlacement(tool: ToolId, placement: ToolPlacement): void
+  summonTool(tool: ToolId, placement?: ToolPlacement): void
   dismissTool(tool: ToolId): void
 }
 
@@ -49,8 +50,13 @@ export const createPlacementsSlice: Slice<PlacementsSlice> = (set, get) => ({
   },
   summonTool: (tool, placement) => {
     const s = get()
-    const at = placement ?? s.placements[tool]
+    const at: ToolPlacement = placement ?? s.placements[tool]
     log('summonTool', { tool, at, replaces: s.sideTool })
+    if (at === 'bottom') {
+      if (s.sideTool === tool) s.dismissTool(tool)
+      get().showTermBottom()
+      return get().rememberPlacement(tool, at)
+    }
     if (s.sideTool && s.sideTool !== tool) toolSlot(s.sideTool).hide(s)
     if (at === 'float' && panelOpen(get())) get().toggleDockCollapsed()
     toolSlot(tool).show(get(), at)

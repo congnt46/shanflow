@@ -30,6 +30,7 @@ export interface EngineSkill {
   path: string
   enabled: boolean
   plugin?: string
+  readOnly?: true
 }
 
 export interface ComposerApi {
@@ -42,5 +43,4 @@ export interface ComposerApi {
   listFiles(sessionId: string, query: string): Promise<FileRef[]>
   listProjectPalette(projectId: string, engine?: AgentEngine): Promise<PaletteItem[]>
   listProjectFiles(projectId: string, query: string, dirs?: string[]): Promise<FileRef[]>
-  suggestPrompt(context: string): Promise<string | null>
 }

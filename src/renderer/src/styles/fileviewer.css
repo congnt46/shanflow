@@ -285,8 +285,16 @@
   transform: rotate(180deg);
 }
 .vm.place-dd .vm-btn {
-  gap: 4px;
-  padding: 0 6px;
+  gap: 3px;
+  padding: 0 2px 0 4px;
+}
+.vm.place-dd .vm-cv {
+  margin-left: 0;
+}
+.vm.place-dd + .x-btn {
+  width: 24px;
+  height: 24px;
+  margin-left: calc(-1 * var(--sp-2));
 }
 .vm-menu {
   position: absolute;
@@ -1165,4 +1173,21 @@ mark.fm.cur .sy-punct {
   font-size: var(--fs-label);
   color: var(--text-3);
   background: var(--code-bg);
+}
+.fv-stale {
+  flex: none;
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-label);
+  color: var(--text-2);
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.fv-stale button {
+  padding: 0;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
 }

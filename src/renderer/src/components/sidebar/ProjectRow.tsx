@@ -24,7 +24,7 @@ import { useSessionDnD } from './useSessionDnD'
 import { useRemoveProject } from './RemoveProjectSheet'
 import { TaskRows } from './TaskRow'
 import { useTaskRuns } from './useTaskRuns'
-import { inboxCount, needsYouCount } from './project-counts'
+import { needsYouCount } from './project-counts'
 import { RowMore, rowKeys } from './row-keys'
 import { trace } from '../lib/trace'
 
@@ -77,7 +77,6 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
   const top = topLevel(bands, ungrouped, project.groupOrder, manual)
   const topIds = manual ? topLevel(bandsAll, ungroupedAll, project.groupOrder, true).map((t) => t.id) : bandsAll.map((b) => b.id)
   const needsYou = useStore((s) => needsYouCount(s, project.id))
-  const inboxN = useStore((s) => inboxCount(s, project.id))
 
   const placeOf = (s: Session): string => (inListedWorktree({ worktrees: listed }, s) ? s.worktree!.path : MAIN_CHECKOUT)
   const { ungroupOver, rowDnd, dropClassOf, ungroupZoneDnd, groupDndFor } =
@@ -130,7 +129,6 @@ export function ProjectRow({ project, filter = '' }: { project: Project; filter?
         ) : (
           <>
             <span id={`prow-${project.id}`} className="pname">{project.name}</span>
-            {inboxN > 0 && <span className="inbox">{inboxN}</span>}
             {scanning ? (
               <span className="pspin" />
             ) : (

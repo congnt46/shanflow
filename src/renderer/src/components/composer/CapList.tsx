@@ -27,6 +27,7 @@ export function CapRow({
   prov,
   provTitle,
   disabled,
+  fixed,
   onToggle,
   onPeek,
   children
@@ -36,27 +37,29 @@ export function CapRow({
   prov?: string | undefined
   provTitle?: string
   disabled?: boolean
-  onToggle?: () => void
+  fixed?: boolean | undefined
+  onToggle?: (() => void) | undefined
   onPeek: (row: HTMLElement) => void
   children?: ReactNode
 }) {
+  const check = fixed ? {} : { role: 'checkbox', 'aria-checked': on, onClick: onToggle }
   return (
     <div
-      className={`cap-row${on ? ' on' : ''}${disabled ? ' inert' : ''}`}
+      className={`cap-row${on ? ' on' : ''}${disabled ? ' inert' : ''}${fixed ? ' fixed' : ''}`}
       onMouseEnter={(e) => onPeek(e.currentTarget)}
     >
       <button
         type="button"
-        role="checkbox"
-        aria-checked={on}
+        {...check}
         className="cap-hit"
         disabled={disabled}
-        onClick={onToggle}
         onFocus={(e) => onPeek(e.currentTarget.parentElement!)}
       >
-        <span className="box" aria-hidden="true">
-          {BOX_TICK}
-        </span>
+        {!fixed && (
+          <span className="box" aria-hidden="true">
+            {BOX_TICK}
+          </span>
+        )}
         <b>{name}</b>
         {prov && (
           <span className="prov" data-tip={provTitle}>

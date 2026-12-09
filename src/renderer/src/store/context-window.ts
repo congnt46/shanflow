@@ -9,8 +9,8 @@ export function sessionEngineOf(s: Partial<Pick<State, 'sessions'>>, sessionId: 
   return session ? sessionEngine(session) : 'claude'
 }
 
-export function activeLists(s: Partial<Pick<State, 'sessions'>> & Pick<State, 'activeId'>): EngineCapabilities['lists'] {
-  return capsOf(sessionEngineOf(s, s.activeId)).lists
+export function activeCaps(s: Partial<Pick<State, 'sessions'>> & Pick<State, 'activeId'>): EngineCapabilities {
+  return capsOf(sessionEngineOf(s, s.activeId))
 }
 
 export function advertisedWindow(s: State, sessionId: string): number {

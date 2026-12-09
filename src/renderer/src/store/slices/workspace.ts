@@ -14,13 +14,10 @@ import type {
   WorkspaceId
 } from '@shared/protocol'
 import { DEFAULT_WORKSPACE_ID } from '@shared/protocol'
-import { sweepSessionRecords } from '../helpers'
+import { forgetSessions } from '../forget-sessions'
 import { arrangedOrder, manualSeeds, shownTopIds } from '../session-sort'
 import { trace } from '../../components/lib/trace'
 import type { EventHandlers, Slice, StoreGet, StoreSet } from './kit'
-import { clearChangeTimer } from './review'
-import { clearSuggestContext } from './composer'
-import { releaseHolds } from '../live-hold'
 import { keptIds } from '../kept-ids'
 import { usage } from '../../usage'
 
@@ -93,12 +90,7 @@ function listed(set: StoreSet, get: StoreGet, project: Project, via: UsageDimVal
 }
 
 function dropProject(set: StoreSet, get: StoreGet, id: ProjectId): void {
-  for (const sess of get().sessions.filter((x) => x.projectId === id)) {
-    clearChangeTimer(sess.id)
-    clearSuggestContext(sess.id)
-    releaseHolds(sess.id)
-    set((s) => sweepSessionRecords(s, sess.id))
-  }
+  forgetSessions(set, get, new Set(get().sessions.filter((x) => x.projectId === id).map((x) => x.id)))
   set((s) => {
     const runIds = (s.smartRuns[id] ?? []).map((r) => r.id)
     const smartRunNarrative = { ...s.smartRunNarrative }
@@ -113,7 +105,6 @@ function dropProject(set: StoreSet, get: StoreGet, id: ProjectId): void {
     return {
       projects: s.projects.filter((p) => p.id !== id),
       projectLinks: s.projectLinks.filter((l) => l.a !== id && l.b !== id),
-      sessions: s.sessions.filter((x) => x.projectId !== id),
       groups: s.groups.filter((g) => g.projectId !== id),
       smartRuns,
       smartRunNarrative,

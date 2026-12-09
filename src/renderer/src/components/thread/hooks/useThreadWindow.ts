@@ -20,6 +20,7 @@ export function useThreadWindow(scrollRef: RefObject<HTMLDivElement | null>, fol
   const { limit, setLimit } = view
   const anchor = useRef<{ height: number; top: number } | null>(null)
   const seeking = useRef<({ id: string } & RevealHow) | null>(null)
+  const whole = useRef(false)
 
   const grow = (reason: string, to: number): void => {
     follow.release(reason)
@@ -63,8 +64,13 @@ export function useThreadWindow(scrollRef: RefObject<HTMLDivElement | null>, fol
 
   const scrolledTo = (top: number, up: boolean): void => {
     if (up && top < 600 && view.start > 0 && !anchor.current) grow('prefetch', limit + WINDOW)
-    else if (!up && limit > WINDOW && follow.following()) setLimit(WINDOW)
+    else if (!up && limit > WINDOW && follow.following() && !whole.current) setLimit(WINDOW)
   }
 
-  return { loadEarlier, revealItem, scrolledTo }
+  const showWhole = (on: boolean): void => {
+    whole.current = on
+    if (on && view.start > 0) grow('show-whole', Infinity)
+  }
+
+  return { loadEarlier, revealItem, scrolledTo, showWhole }
 }

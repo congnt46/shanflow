@@ -20,19 +20,28 @@ export class CodexModelCatalog {
   private models: Model[] | undefined
   private fetch: CatalogFetch | undefined
 
+  public constructor(private readonly listed: (models: SupportedModel[], visible: number) => void = () => undefined) {}
+
   public list(rpc: RpcConnection, generation: number): Promise<Model[]> {
     if (this.fetch?.generation === generation) return this.fetch.models
     const fetch: CatalogFetch = { generation, models: fetchCatalog(rpc) }
     this.fetch = fetch
     fetch.models.then(
       (list) => {
-        if (this.fetch === fetch) this.models = list
+        if (this.fetch !== fetch) return
+        this.models = list
+        this.listed(toSupportedModels(list), visibleCount(list))
       },
       () => {
         if (this.fetch === fetch) this.fetch = undefined
       }
     )
     return fetch.models
+  }
+
+  public relist(rpc: RpcConnection, generation: number): Promise<number> {
+    this.invalidate()
+    return this.list(rpc, generation).then(visibleCount)
   }
 
   public cached(): Model[] | undefined {
@@ -74,6 +83,8 @@ export class CodexModelCatalog {
     return this.models.find((m) => m.model === slug) ?? this.models.find((m) => m.id === slug)
   }
 }
+
+const visibleCount = (models: Model[]): number => models.filter((m) => !m.hidden).length
 
 export function toSupportedModels(models: Model[]): SupportedModel[] {
   const visible = models.filter((m) => !m.hidden)

@@ -106,7 +106,7 @@ function FormFields({ m, editRepeat, editTask }: { m: FormModel; editRepeat: boo
   return (
     <div className="tf-grid">
       <span className="k">Runs in</span>
-      <div className="c">{editRepeat ? <RunsInFact value={runsIn} /> : <RunsInPicker value={runsIn} projectsOnly={editTask} onPick={m.onRunsIn} />}</div>
+      <div className="c rin-c">{editRepeat ? <RunsInFact value={runsIn} /> : <RunsInPicker value={runsIn} projectsOnly={editTask} onPick={m.onRunsIn} />}</div>
       {!m.inSession && (
         <>
           <span className="k">Name</span>

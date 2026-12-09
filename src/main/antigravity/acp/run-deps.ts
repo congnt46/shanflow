@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { AgentEvent } from '@shared/protocol'
-import type { StartTurnParams } from '../../ports'
+import type { RemoteOpenFacts } from '../../ports'
 import type { AgyAppTools } from '../app-tools'
 import type { HistoryCache } from '../history-cache'
 import type { PromptLedgers } from '../ledger'
@@ -31,10 +31,12 @@ export interface AcpRunDeps {
   where: OpenRequest['where']
   saveDir(): string
   spent(sessionId: string, cid: string, turnTokens: number): number
-  settings(p: StartTurnParams): SessionSettings
+  settings(p: Pick<RemoteOpenFacts, 'model' | 'thinking'>): SessionSettings
   signedOut(): void
   live(run: AcpRun, on: boolean): void
   side?: AcpSideHandler | undefined
+  remoteReady?: ((sessionId: string) => Promise<void>) | undefined
+  attachedQuietMs?: number | undefined
   timings?: StopTimings | undefined
   stallMs?: number | undefined
   kill?: KillPid | undefined

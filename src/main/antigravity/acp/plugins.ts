@@ -1,0 +1,187 @@
+// Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import type { EngineSkill, PluginCatalog, PluginInstalled, PluginPart, PluginPartKind, PluginRoster, PluginView } from '@shared/protocol'
+import type { EnginePlugins } from '../../ports'
+import type { SpawnedAgy } from './process'
+import { runAgyCommand } from './usage'
+
+export const AGY_PLUGIN_LIST_ARGV: readonly string[] = ['plugin', 'list', '--json']
+
+const FRESH_MS = 30_000
+const MARKETPLACE = 'Installed'
+
+export interface AgyPluginsDeps {
+  spawn(argv: string[], cwd: string): SpawnedAgy
+  now?: () => number
+  timeouts?: Timeouts
+}
+
+type Timeouts = { run: number; install: number; quick?: number }
+
+export interface AgyPluginEntry {
+  name: string
+  enabled: boolean
+  version?: string
+  skills: Array<{ name: string; description?: string }>
+  parts: PluginPart[]
+}
+
+type Named = { name: string; description?: string }
+
+const leafOf = (p: string): string | undefined =>
+  p
+    .replace(/[\\/]SKILL\.md$/i, '')
+    .split(/[\\/]/)
+    .filter(Boolean)
+    .pop()
+
+function namesOf(v: unknown): Named[] {
+  if (Array.isArray(v)) {
+    return v.flatMap((x): Named[] => {
+      const o = (typeof x === 'string' ? { path: x } : x) as { name?: unknown; path?: unknown; description?: unknown } | null
+      const name = typeof o?.name === 'string' ? o.name : typeof o?.path === 'string' ? leafOf(o.path) : undefined
+      if (!name) return []
+      return [{ name, ...(typeof o?.description === 'string' ? { description: o.description } : {}) }]
+    })
+  }
+  return v && typeof v === 'object' ? Object.keys(v).map((name) => ({ name })) : []
+}
+
+const PART_KEYS: Array<[string, PluginPartKind]> = [
+  ['skills', 'skills'],
+  ['agents', 'agents'],
+  ['mcpServers', 'mcpServers'],
+  ['hooks', 'hooks']
+]
+
+export function parseAgyPlugins(stdout: string): AgyPluginEntry[] {
+  let raw: unknown
+  try {
+    raw = JSON.parse(stdout)
+  } catch {
+    throw new Error('agy plugin list gave no list')
+  }
+  const list = Array.isArray(raw) ? raw : (raw as { plugins?: unknown } | null)?.plugins
+  if (!Array.isArray(list)) throw new Error('agy plugin list gave no list')
+  return list.flatMap((item): AgyPluginEntry[] => {
+    const e = (item ?? {}) as Record<string, unknown>
+    if (typeof e.name !== 'string') return []
+    const parts = PART_KEYS.flatMap(([key, kind]) => namesOf(e[key]).map((n): PluginPart => ({ kind, ...n })))
+    return [{ name: e.name, enabled: e.enabled !== false, ...(typeof e.version === 'string' ? { version: e.version } : {}), skills: namesOf(e.skills), parts }]
+  })
+}
+
+const viewOf = (e: AgyPluginEntry): PluginView => ({
+  id: e.name,
+  name: e.name,
+  marketplace: MARKETPLACE,
+  ...(e.version ? { version: e.version } : {}),
+  enabled: e.enabled,
+  parts: e.parts
+})
+
+const lastLine = (text: string): string | undefined =>
+  text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .pop()
+
+export class AgyPlugins implements EnginePlugins {
+  private readonly read = new Map<string, { at: number; list: AgyPluginEntry[] }>()
+  private readonly inFlight = new Map<string, Promise<AgyPluginEntry[]>>()
+  private gen = 0
+
+  public constructor(private readonly deps: AgyPluginsDeps) {}
+
+  public async roster(cwd: string): Promise<PluginRoster> {
+    const list = await this.list(cwd)
+    return {
+      engine: 'antigravity',
+      marketplaces: list.length ? [{ name: MARKETPLACE, plugins: list.map(viewOf) }] : [],
+      capabilities: { hookTrust: false, catalog: false }
+    }
+  }
+
+  public catalog(): Promise<PluginCatalog> {
+    return Promise.resolve({ engine: 'antigravity', marketplaces: [] })
+  }
+
+  public setEnabled(cwd: string, id: string, enabled: boolean): Promise<void> {
+    return this.change(cwd, enabled ? 'enable' : 'disable', id, this.timeouts().run).then(() => undefined)
+  }
+
+  public install(cwd: string, id: string): Promise<PluginInstalled> {
+    return this.change(cwd, 'install', id, this.timeouts().install).then(() => ({ signIns: [] }))
+  }
+
+  public uninstall(cwd: string, id: string): Promise<void> {
+    return this.change(cwd, 'uninstall', id, this.timeouts().run).then(() => undefined)
+  }
+
+  public trustHooks(): Promise<void> {
+    return Promise.reject(new Error('Antigravity has no hook trust step'))
+  }
+
+  public skills(cwd: string, quick = false): Promise<EngineSkill[]> {
+    const kept = this.read.get(cwd)
+    const fresh = kept && this.now() - kept.at < FRESH_MS
+    const read = fresh ? Promise.resolve(kept.list) : this.list(cwd).catch((): AgyPluginEntry[] => [])
+    const shown = !quick || fresh ? read : kept ? Promise.resolve(kept.list) : Promise.race([read, this.quickWait()])
+    return shown.then((entries) =>
+      entries
+        .filter((e) => e.enabled)
+        .flatMap((e) =>
+          e.skills.map((s): EngineSkill => ({ name: s.name, description: s.description ?? '', scope: 'user', path: `plugin:${e.name}/${s.name}`, enabled: true, plugin: e.name, readOnly: true }))
+        )
+    )
+  }
+
+  private list(cwd: string): Promise<AgyPluginEntry[]> {
+    const running = this.inFlight.get(cwd)
+    if (running) return running
+    const at = this.now()
+    const gen = this.gen
+    const read = this.run(cwd, [...AGY_PLUGIN_LIST_ARGV], this.timeouts().run)
+      .then(parseAgyPlugins)
+      .then((list) => {
+        if (gen === this.gen) this.read.set(cwd, { at, list })
+        return list
+      })
+      .finally(() => {
+        if (this.inFlight.get(cwd) === read) this.inFlight.delete(cwd)
+      })
+    this.inFlight.set(cwd, read)
+    return read
+  }
+
+  private change(cwd: string, verb: string, id: string, timeoutMs: number): Promise<string> {
+    if (id.startsWith('-')) return Promise.reject(new Error(`“${id}” isn’t a plugin name.`))
+    return this.run(cwd, ['plugin', verb, id], timeoutMs).finally(() => {
+      this.gen++
+      this.read.clear()
+      this.inFlight.clear()
+    })
+  }
+
+  private async run(cwd: string, argv: string[], timeoutMs: number): Promise<string> {
+    const agy = this.deps.spawn(argv, cwd)
+    let err = ''
+    agy.onStderr?.((c) => (err += c))
+    const { code, stdout } = await runAgyCommand(agy, timeoutMs)
+    if (code === 0) return stdout
+    if (code === null) throw new Error('Antigravity took too long to respond.')
+    throw new Error(lastLine(err)?.replace(/^Error:\s*/, '') ?? lastLine(stdout) ?? `agy plugin failed (exit ${code}).`)
+  }
+
+  private timeouts(): Timeouts {
+    return this.deps.timeouts ?? { run: 30_000, install: 180_000 }
+  }
+
+  private quickWait(): Promise<AgyPluginEntry[]> {
+    return new Promise((r) => setTimeout(() => r([]), this.timeouts().quick ?? 1_500))
+  }
+
+  private now(): number {
+    return (this.deps.now ?? Date.now)()
+  }
+}

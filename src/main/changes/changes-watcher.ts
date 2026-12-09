@@ -34,9 +34,12 @@ const SKIP_DIRS = new Set([
   'target'
 ])
 
+const APP_WORKTREES = '.claude/worktrees/'
+
 function isRelevant(relPath: string | null): boolean {
   if (relPath === null) return true
   const path = relPath.replaceAll('\\', '/')
+  if (path.startsWith(APP_WORKTREES)) return false
   if (path !== '.git' && !path.startsWith('.git/')) {
     return !path.split('/').some((segment) => SKIP_DIRS.has(segment))
   }

@@ -8,7 +8,7 @@ import { FactDot, Facts } from '../../lib/FactDot'
 import { UnattendedLine } from './UnattendedLine'
 import { useOwnProjectId } from './useOwnProjectId'
 import { DcHead, DcRecord, DecisionCard } from './DecisionCard'
-import { keepOpenOnSend, SentMessage } from './Messaging'
+import { keepOpenOnSend, SentMessage, SentStandIn } from './Messaging'
 import { keyTip } from './approval-copy'
 import { cardChoice, cardKeys } from './card-keys'
 
@@ -20,7 +20,7 @@ export function SendConfirm({ item }: { item: ConfirmItem }) {
   const [trust, setTrust] = useState(false)
   const [open, setOpen] = useState(false)
   const pending = item.status === 'pending'
-  if (item.status === 'sent') return null
+  if (item.status === 'sent') return <SentStandIn targetTitle={item.targetTitle} title={item.title} body={item.body} />
 
   if (!pending)
     return (

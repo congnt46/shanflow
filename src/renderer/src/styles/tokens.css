@@ -94,6 +94,7 @@
     ui-monospace, Menlo, Consolas, monospace;
 
   --fs-body: calc(14px * var(--ui-k, 1));
+  --fs-rail: calc(12px * var(--ui-k, 1));
   --fs-micro: var(--fs-body);
   --fs-label: var(--fs-body);
   --fs-ui: var(--fs-body);
@@ -251,8 +252,15 @@ html[data-theme='light'] {
 
   --code-bg: #f3f2ec;
   --code-veil: rgba(0, 0, 0, 0.075);
-  --term-bg: #14181d;
-  --term-text: #d7e0ea;
+  --term-bg: var(--code-bg);
+  --term-text: var(--text);
+  --term-text-2: var(--text-2);
+  --term-text-3: var(--text-2);
+  --term-hilite: rgba(0, 0, 0, 0.05);
+  --term-accent: #8a5f0c;
+  --term-ok: var(--add-text);
+  --term-danger: var(--del-text);
+  --term-path: var(--syn-fn);
   --add-bg: #e3ebdd;
   --add-text: #38612e;
   --add-gutter: #cfdec6;

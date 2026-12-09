@@ -14,7 +14,7 @@ import { RewindFilesCoordinator } from './rewind-files-coordinator'
 import { WorktreeCoordinator } from './worktree-coordinator'
 import { WorktreeMove } from './worktree-move'
 import type { RemoteSyncCoordinator } from './remote-sync/remote-sync-coordinator'
-import { RemoteSyncRouter } from './remote-sync/remote-sync-router'
+import { remoteOpenFacts, RemoteSyncRouter } from './remote-sync/remote-sync-router'
 import { ForeignTurnAttach } from './turn/foreign-turn'
 import type { WarmParkManager } from './warm/warm-park'
 import { externalEngines, type Ports } from '../ports'
@@ -56,6 +56,7 @@ export class SessionManager {
   public readonly remoteSync: RemoteSyncCoordinator
   public readonly remote: RemoteSyncRouter
   private readonly dropForeignTurns: () => void
+  private readonly dropAgyForeign: () => void
   readonly vcs: VcsFacade
   readonly projectAdmin: ProjectAdmin
   private readonly lifecycle: SessionLifecycle
@@ -96,9 +97,10 @@ export class SessionManager {
     this.rewindFilesCoordinator = c.rewindFilesCoordinator
     this.worktrees = c.worktrees
     this.remoteSync = c.remoteSync
-    this.remote = new RemoteSyncRouter(c.remoteSync, ports)
+    this.remote = new RemoteSyncRouter(c.remoteSync, ports, (id) => remoteOpenFacts(ports.sessionStore, c.config, id))
     const foreign = new ForeignTurnAttach(ports.sessionStore, c.engine)
     this.dropForeignTurns = ports.codexEngine?.onForeignTurn((turn) => foreign.attach(turn)) ?? (() => undefined)
+    this.dropAgyForeign = ports.antigravityEngine?.sessionRemote?.onForeignTurn(({ sessionId, turnId }) => c.engine.attachTurn(sessionId, turnId)) ?? (() => undefined)
     this.vcs = c.vcs
     this.projectAdmin = c.projectAdmin
     this.lifecycle = c.lifecycle
@@ -149,6 +151,7 @@ export class SessionManager {
   dispose(): void {
     this.remoteSync.disposeAll()
     this.dropForeignTurns()
+    this.dropAgyForeign()
     this.asides.dispose()
     this.engine.dispose()
     this.watcher.stop()

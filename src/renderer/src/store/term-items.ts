@@ -31,12 +31,17 @@ function listed(s: ItemsState): { shells: TerminalInfo[]; runs: SmartRunView[] }
   return { shells: s.terminals[projectId] ?? NO_SHELLS, runs }
 }
 
+export function termFirst(s: ItemsState): TermShown | null {
+  const { shells, runs } = listed(s)
+  return shells[0] ?? runs[0] ?? null
+}
+
 export function termShown(s: ItemsState): TermShown | null {
   const { shells, runs } = listed(s)
   const sel = s.termSel
   const hit = sel && (sel.kind === 'shell' ? shells.find((t) => t.terminalId === sel.id) : runs.find((r) => r.id === sel.id))
   if (hit) return hit
-  return s.termAt === 'full' ? (shells[0] ?? runs[0] ?? null) : null
+  return s.termAt === 'full' ? termFirst(s) : null
 }
 
 export function selectionAfterRemoving(s: ItemsState, gone: TerminalItemRef): TerminalItemRef | null {

@@ -13,7 +13,7 @@ const STATUS_TIMEOUT_MS = 15_000
 
 export function readClaudeSignIn(): Promise<ClaudeSignIn | null> {
   return new Promise((resolve) => {
-    execFile(resolveClaudeBinary(), ['auth', 'status', '--json'], { env: sdkSpawnEnv(), timeout: STATUS_TIMEOUT_MS }, (_err, stdout) => {
+    execFile(resolveClaudeBinary(), ['auth', 'status', '--json'], { env: sdkSpawnEnv(), timeout: STATUS_TIMEOUT_MS, windowsHide: true }, (_err, stdout) => {
       try {
         const s = JSON.parse(stdout) as { loggedIn?: boolean; email?: string }
         resolve({ signedIn: s.loggedIn === true, claudeCode: claudeCodeInstalled(), ...(s.email ? { email: s.email } : {}) })
@@ -27,7 +27,7 @@ export function readClaudeSignIn(): Promise<ClaudeSignIn | null> {
 
 function runLogout(): Promise<void> {
   return new Promise((resolve) => {
-    execFile(resolveClaudeBinary(), ['auth', 'logout'], { env: sdkSpawnEnv(), timeout: STATUS_TIMEOUT_MS }, (err) => {
+    execFile(resolveClaudeBinary(), ['auth', 'logout'], { env: sdkSpawnEnv(), timeout: STATUS_TIMEOUT_MS, windowsHide: true }, (err) => {
       if (err) log.warn(`auth logout failed (exit ${err.code ?? 'none'})`)
       resolve()
     })
@@ -82,7 +82,7 @@ export class ConsoleSignIn {
     this.cancelled = false
     this.stdout = ''
     let stderr = ''
-    const child = spawn(resolveClaudeBinary(), ['auth', 'login', '--console'], { env: sdkSpawnEnv() })
+    const child = spawn(resolveClaudeBinary(), ['auth', 'login', '--console'], { env: sdkSpawnEnv(), windowsHide: true })
     this.child = child
     child.stdout.on('data', (d: Buffer) => (this.stdout += d.toString()))
     child.stderr.on('data', (d: Buffer) => (stderr += d.toString()))
@@ -125,10 +125,13 @@ export class ClaudeSignInService {
 
   public constructor(
     private readonly forgetAccount: () => void,
-    private readonly signedOut: () => void = () => undefined
+    private readonly signedOut: () => void = () => undefined,
+    private readonly saved: () => { email?: string | undefined } | undefined = () => undefined
   ) {}
 
-  public async status(): Promise<ClaudeSignIn | null> {
+  public async status(recheck?: 'read'): Promise<ClaudeSignIn | null> {
+    const saved = this.saved()
+    if (recheck === 'read' && saved) return { signedIn: true, claudeCode: claudeCodeInstalled(), ...(saved.email ? { email: saved.email } : {}) }
     const s = await readClaudeSignIn()
     if (s) this.seen(s.signedIn, s.email)
     return s
@@ -176,8 +179,9 @@ export class ClaudeSignInService {
   }
 
   private seen(signedIn: boolean, email?: string): void {
-    const switched = email !== undefined && this.email !== undefined && email !== this.email
-    if (signedIn && (this.signedIn === false || switched)) this.forgetAccount()
+    const known = this.email ?? this.saved()?.email
+    const switched = email !== undefined && known !== undefined && email !== known
+    if (signedIn ? this.signedIn === false || switched : this.signedIn !== false) this.forgetAccount()
     this.signedIn = signedIn
     this.email = signedIn ? (email ?? this.email) : undefined
   }

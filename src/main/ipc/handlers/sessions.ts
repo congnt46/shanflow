@@ -22,8 +22,10 @@ export function sessionHandlers(
   | 'getSubAgentEffort'
   | 'getUsage'
   | 'getSupportedModels'
+  | 'recheckClaudeModels'
   | 'repairSession'
   | 'getPlanUsage'
+  | 'getSavedPlanUsage'
   | 'getPlanUsageHistory'
   | 'getNearLimitWarnings'
   | 'answerNearLimit'
@@ -67,8 +69,10 @@ export function sessionHandlers(
     getSubAgentEffort: (sessionId: string, agentId: string) => ctx.manager.reads.getSubAgentEffort(sessionId, agentId),
     getUsage: (sessionId: string) => ctx.manager.reads.getUsage(sessionId),
     getSupportedModels: () => ctx.supportedModels(),
+    recheckClaudeModels: () => ctx.recheckClaudeModels(),
     repairSession: (sessionId: string) => ctx.manager.reads.repairSession(sessionId),
     getPlanUsage: () => ctx.manager.planUsageReader.read(),
+    getSavedPlanUsage: async () => ctx.manager.planUsageReader.saved(),
     getPlanUsageHistory: () => ctx.manager.planUsageReader.history(),
     getNearLimitWarnings: () => ctx.nearLimit.standing(),
     answerNearLimit: (windowIds: string[]) => ctx.nearLimit.answer(windowIds),

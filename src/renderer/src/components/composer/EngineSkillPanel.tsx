@@ -25,6 +25,7 @@ export function EngineSkillPanel({
   const list = skills.skills ?? []
   const shown = list.filter((s) => matches(query, s.name, s.description))
   const peeked = list.find((s) => s.path === peek?.key)
+  const fixed = list.some((s) => s.readOnly)
   return (
     <div className="pill-dropdown add-panel cmenu-skill" role="group" aria-label="Skills">
       <div className="cap-head">
@@ -39,7 +40,8 @@ export function EngineSkillPanel({
             on={skills.isOn(s)}
             name={s.name}
             prov={s.plugin ? 'plugin' : TAG[s.scope]}
-            onToggle={() => skills.toggle(s)}
+            fixed={s.readOnly}
+            onToggle={s.readOnly ? undefined : () => skills.toggle(s)}
             onPeek={show(s.path)}
           >
             {skills.unsaved === s.path && (
@@ -51,7 +53,7 @@ export function EngineSkillPanel({
         ))}
         {shown.length === 0 && <div className="cap-empty">No skills match.</div>}
       </div>
-      <CapFoot note={{ text: 'applies to every project' }} link="All skills ↗" onLink={onManage} />
+      <CapFoot note={{ text: fixed ? 'always on' : 'applies to every project' }} link="All skills ↗" onLink={onManage} />
       {peek && peeked && (
         <CapCard
           detail={{

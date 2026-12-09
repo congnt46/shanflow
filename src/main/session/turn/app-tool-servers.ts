@@ -21,6 +21,8 @@ import { codeReviewToolServer } from './code-review-tool'
 import { nextStepToolServer } from './next-step-tool'
 import { planToolServer } from './plan-tool'
 import type { TurnConfigResolver } from './turn-config'
+
+const NO_RECORDS = { list: () => [] }
 import type { TurnGates, TurnSeams } from './turn-seams'
 
 const CARD_URL_CHARS = 1000
@@ -29,7 +31,7 @@ type SessionOf = (sessionId: string) => Session | undefined
 
 export function appToolServers(
   seams: Pick<TurnSeams, 'messaging' | 'gates' | 'schedules'> & Partial<Pick<TurnSeams, 'emit' | 'events' | 'stopTurn'>>,
-  ports: Pick<Ports, 'browser' | 'terminals' | 'bashRules' | 'sessionStore' | 'projectStore' | 'transcripts'> &
+  ports: Pick<Ports, 'browser' | 'terminals' | 'bashRules' | 'sessionStore' | 'projectStore' | 'transcripts' | 'nestRecords'> &
     Partial<Pick<Ports, 'diagramValidator' | 'computer' | 'computerHost' | 'settings' | 'usage'>>,
   config: Pick<TurnConfigResolver, 'effectiveOptions'>,
   crossAgents?: Pick<CrossAgents, 'start'>
@@ -42,7 +44,7 @@ export function appToolServers(
     projects: ports.projectStore,
     config
   })
-  const replies = readReplyToolServer({ sessions: ports.sessionStore, transcripts: ports.transcripts })
+  const replies = readReplyToolServer({ sessions: ports.sessionStore, transcripts: ports.transcripts, records: ports.nestRecords ?? NO_RECORDS })
   const own = [schedules, nextStepToolServer(), planToolServer(), ...(crossAgents ? [crossAgentToolServer(crossAgents)] : []), replies, codeReviewToolServer()]
   const bus = own.reduce(
     joinServers,

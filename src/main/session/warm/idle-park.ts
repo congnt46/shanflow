@@ -64,6 +64,10 @@ export class IdleParkController {
 
   public clearIdleDefer(sessionId: string): void {
     this.gateBailedSessions.delete(sessionId)
+    this.clearIdleTimer(sessionId)
+  }
+
+  public clearIdleTimer(sessionId: string): void {
     const timer = this.idleDeferTimers.get(sessionId)
     if (!timer) return
     clearTimeout(timer)

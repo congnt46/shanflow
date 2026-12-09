@@ -11,14 +11,6 @@ export function KebabMark() {
   )
 }
 
-export function BackMark() {
-  return (
-    <svg className="ic" viewBox="0 0 12 12" aria-hidden="true">
-      <path d="M7.5 2.5L4 6l3.5 3.5" />
-    </svg>
-  )
-}
-
 export function FolderMark() {
   return (
     <svg className="ic" viewBox="0 0 16 16" aria-hidden="true">

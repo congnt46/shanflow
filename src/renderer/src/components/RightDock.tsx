@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useRef } from 'react'
-import { useStore, termDockShown, filesFullShown, panelOpen } from '../store'
+import { useStore, termDockShown, filesFullShown, panelOpen, browserOnScreen } from '../store'
+import type { State } from '../store/types'
+import { termShown } from '../store/term-items'
 import { PanelBody } from './dock/PanelBody'
 import { SmartRunPopup } from './smartrun/SmartRunPopup'
 import { NewSmartRunForm } from './smartrun/NewSmartRunForm'
@@ -31,11 +33,27 @@ function resolveExpansion(
   return { stage: reviewOwns ? rev : files, reviewOwns }
 }
 
+function browserOverAt(s: State): 'popover' | 'float' | 'full' | null {
+  if (s.browserFull) return 'full'
+  if (s.browserFloat) return 'float'
+  const id = s.activeId
+  return s.browserPop && id && s.browserOn[id] && s.panelFacet === 'browser' && browserOnScreen(s) ? 'popover' : null
+}
+
+function termOverAt(s: State): 'popover' | 'float' | 'full' | null {
+  return s.termAt ?? (s.termPop && termDockShown(s) && termShown(s) ? 'popover' : null)
+}
+
+function TermAtBottom() {
+  const bottom = useStore((s) => s.termBottom && s.view === 'session')
+  return bottom ? <TerminalSurface placement="bottom" /> : null
+}
+
 function OverThread() {
   const activeId = useStore((s) => s.activeId)
   const reviewFloat = useStore((s) => s.reviewFloat)
-  const termAt = useStore((s) => s.termAt)
-  const browserFull = useStore((s) => s.browserFull)
+  const termAt = useStore(termOverAt)
+  const browserAt = useStore(browserOverAt)
   const detailsAt = useStore((s) => s.detailsAt)
   const tasksOver = useStore((s) => s.tasksAt !== null)
   const filesFloat = useStore((s) => s.filesAt === 'float')
@@ -44,7 +62,7 @@ function OverThread() {
       {reviewFloat && <ChangesFloat key={activeId} />}
       {filesFloat && <FilesFloat key={activeId} />}
       {termAt && <TerminalSurface placement={termAt} />}
-      {browserFull && <BrowserSurface placement="full" />}
+      {browserAt && <BrowserSurface placement={browserAt} />}
       {detailsAt && <DetailsSurface placement={detailsAt} />}
       {tasksOver && <TasksOverlay />}
     </>
@@ -90,6 +108,7 @@ export function RightDock() {
       <NewSmartRunForm />
 
       <OverThread />
+      <TermAtBottom />
 
       {}
       <ToolRail

@@ -5,6 +5,7 @@ import {
   historyRead,
   keepShownIds,
   latestPlan,
+  endPlans,
   stampReplayWork,
   type HistoryGap,
   type HistoryRead
@@ -169,7 +170,7 @@ function appliedRead(s: State, id: string, read: HistoryRead, thread: ThreadItem
   const running = turnRunning(s, id)
   const plan = running ? undefined : latestPlan(read.items)
   return {
-    threads: { ...s.threads, [id]: thread },
+    threads: { ...s.threads, [id]: endPlans(thread, running) },
     historyState: { ...s.historyState, [id]: running ? 'owed' : 'loaded' },
     historyGap: withGap(s.historyGap, id, read.gap),
     plans: plan ? { ...s.plans, [id]: plan } : s.plans,
@@ -197,7 +198,10 @@ async function readHistory(set: StoreSet, id: string, merge: Merge, opts?: { all
 
 async function seedHistory(set: StoreSet, id: string): Promise<void> {
   set((s) => ({ threads: { ...s.threads, [id]: s.threads[id] ?? [] }, historyState: without(s.historyState, id) }))
-  await readHistory(set, id, (s, read) => (s.threads[id]?.length ? undefined : read.items))
+  await readHistory(set, id, (s, read) => {
+    const prev = s.threads[id] ?? []
+    return prev.some((it) => !isLiveOnly(it)) ? undefined : [...read.items, ...prev]
+  })
 }
 
 const mergeEarlier =
@@ -206,7 +210,8 @@ const mergeEarlier =
     const prev = s.threads[id] ?? []
     const first = prev.find((it) => !isLiveOnly(it))
     const next = keepShownIds(prev, read.items, isLiveOnly)
-    const at = first ? next.findIndex((it) => it.id === first.id) : -1
+    if (!first) return [...next, ...prev]
+    const at = next.findIndex((it) => it.id === first.id)
     return at > 0 ? [...next.slice(0, at), ...prev] : undefined
   }
 
@@ -234,7 +239,6 @@ async function ensureHistory(set: StoreSet, get: StoreGet, id: string): Promise<
 async function openSessionImpl(set: StoreSet, get: StoreGet, id: string): Promise<void> {
   enterSession(set, get, id)
   await ensureHistory(set, get, id)
-  if (!turnRunning(get(), id) && get().suggestions[id] === undefined) get().loadSuggestion(id)
 }
 
 function reloadHistoryImpl(set: StoreSet, get: StoreGet, id: string): Promise<void> {

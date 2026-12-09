@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { Terminal } from '@xterm/xterm'
 import { SearchAddon, type ISearchOptions } from '@xterm/addon-search'
+import { termFindInk } from './termTheme'
 
 export interface TermFindResult {
   index: number
@@ -21,22 +22,23 @@ function mixHex(a: string, b: string, t: number): string {
   return `#${mix(0)}${mix(1)}${mix(2)}`
 }
 
-function matchColors(accent: string, bg: string): Decorations {
+function matchColors(): Decorations {
+  const ink = termFindInk()
   return {
-    matchBackground: mixHex(accent, bg, 0.25),
-    activeMatchBackground: mixHex(accent, bg, 0.55),
-    activeMatchBorder: accent,
-    matchOverviewRuler: accent,
-    activeMatchColorOverviewRuler: accent
+    matchBackground: mixHex(ink.fill, ink.bg, ink.match),
+    activeMatchBackground: mixHex(ink.fill, ink.bg, ink.active),
+    activeMatchBorder: ink.fill,
+    matchOverviewRuler: ink.fill,
+    activeMatchColorOverviewRuler: ink.fill
   }
 }
 
-export function createTermSearch(term: Terminal, ink: { accent: string; bg: string }): TermSearch {
+export function createTermSearch(term: Terminal): TermSearch {
   const addon = new SearchAddon()
   term.loadAddon(addon)
-  const decorations = matchColors(ink.accent, ink.bg)
   return {
     find: (query, dir, typed = false) => {
+      const decorations = matchColors()
       if (dir > 0) addon.findNext(query, { decorations, incremental: typed })
       else addon.findPrevious(query, { decorations })
     },

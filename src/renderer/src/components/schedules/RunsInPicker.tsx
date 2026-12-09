@@ -11,6 +11,7 @@ import { ChevMark, FolderMark } from './marks'
 import { menuUnder } from './ScheduleMenu'
 import { targetSession } from './schedule-actions'
 import { onFilterEscape } from '../lib/overlay/escape'
+import { Seg, type Option } from './form-controls'
 
 const SESSIONS_SHOWN = 40
 
@@ -19,7 +20,7 @@ export interface RunsIn {
   target: ScheduleTarget
 }
 
-function RunsInValue({ value }: { value: RunsIn }) {
+function RunsInValue({ value, how = false }: { value: RunsIn; how?: boolean }) {
   const project = useStore((s) => s.projects.find((p) => p.id === value.projectId)?.name)
   const sid = targetSession(value.target)
   const session = useStore((s) => (sid ? s.sessions.find((x) => x.id === sid)?.title : undefined))
@@ -28,14 +29,13 @@ function RunsInValue({ value }: { value: RunsIn }) {
       <span className="rin-v">
         <span className="hash">#</span>
         {session ?? 'A removed session'}
-        <span className="how">same session each time</span>
+        {(how || project) && <span className="how">{how ? 'same session each time' : project}</span>}
       </span>
     )
   return (
     <span className="rin-v">
       <FolderMark />
       {project ?? 'Pick a project'}
-      <span className="how">new session each time</span>
     </span>
   )
 }
@@ -43,7 +43,7 @@ function RunsInValue({ value }: { value: RunsIn }) {
 export function RunsInFact({ value }: { value: RunsIn }) {
   return (
     <span className="fixed">
-      <RunsInValue value={value} />
+      <RunsInValue value={value} how />
     </span>
   )
 }
@@ -55,7 +55,6 @@ function matches(session: Session, query: string): boolean {
 interface MenuProps {
   value: RunsIn
   pos: MenuPos
-  projectsOnly: boolean
   onPick: (v: RunsIn) => void
   onClose: () => void
   trigger: React.RefObject<HTMLButtonElement | null>
@@ -98,91 +97,129 @@ function AddProject({ worktree, onPick }: { worktree: boolean; onPick: (v: RunsI
   )
 }
 
-function RunsInMenu({ value, pos, projectsOnly, onPick, onClose, trigger }: MenuProps) {
-  const projects = useStore((s) => s.projects)
-  const sessions = useStore((s) => s.sessions)
-  const [query, setQuery] = useState('')
+function RunsInMenu({ value, pos, onPick, onClose, trigger }: MenuProps) {
   const ref = useRef<HTMLDivElement>(null)
   useReturnFocus()
   useEffect(() => {
     const menu = ref.current
-    ;(menu?.querySelector<HTMLElement>('[aria-checked="true"]') ?? menu?.querySelector<HTMLElement>('button'))?.focus()
+    ;(menu?.querySelector<HTMLElement>('[aria-checked="true"]') ?? menu?.querySelector<HTMLElement>('button, input'))?.focus()
   }, [])
-  const shown = sessions
-    .filter((x) => !x.archived && matches(x, query))
-    .sort((a, b) => b.lastActiveAt - a.lastActiveAt)
-    .slice(0, SESSIONS_SHOWN)
   const pick = (v: RunsIn): void => {
     onPick(v)
     onClose()
   }
-  const worktree = value.target.kind === 'new-session' && value.target.worktree
+  const kind = value.target.kind === 'session' ? 'sessions' : 'projects'
   return (
     <RailMenu pos={pos} onClose={onClose} className="sch-menu rin-menu" menuRef={ref} alsoInside={[trigger]}>
-      <div role="listbox" aria-label="Runs in" onKeyDown={stepOption}>
-        <div className="rin-g">New session each time</div>
-        {projects.length === 0 && <AddProject worktree={worktree} onPick={pick} />}
-        {projects.map((p) => {
-          const on = value.target.kind === 'new-session' && value.projectId === p.id
-          return (
-            <button key={p.id} type="button" role="option" aria-checked={on} aria-selected={on} onClick={() => pick({ projectId: p.id, target: { kind: 'new-session', worktree } })}>
-              <FolderMark />
-              <ProjectName id={p.id} />
-              {on && <Check className="rm-cur" />}
-            </button>
-          )
-        })}
-        {!projectsOnly && (
-          <>
-            <div className="rail-div" />
-            <div className="rin-g">Same session each time</div>
-            <div className="rin-find">
-              <FilterField
-                placeholder="Find a session"
-                aria-label="Find a session"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={onFilterEscape(query, () => setQuery(''))}
-              />
-            </div>
-            {shown.map((x) => {
-              const on = value.target.kind === 'session' && value.target.sessionId === x.id
-              return (
-                <button key={x.id} type="button" role="option" aria-checked={on} aria-selected={on} onClick={() => pick({ projectId: x.projectId, target: { kind: 'session', sessionId: x.id } })}>
-                  <span className="hash">#</span>
-                  <span className="rin-t">{x.title}</span>
-                  <span className="meta">
-                    <ProjectName id={x.projectId} />
-                  </span>
-                  {on && <Check className="rm-cur" />}
-                </button>
-              )
-            })}
-          </>
-        )}
+      <div role="listbox" aria-label={kind === 'sessions' ? 'Session' : 'Project'} onKeyDown={stepOption}>
+        {kind === 'sessions' ? <SessionOptions value={value} onPick={pick} /> : <ProjectOptions value={value} onPick={pick} />}
       </div>
     </RailMenu>
   )
 }
 
+function ProjectOptions({ value, onPick }: { value: RunsIn; onPick: (v: RunsIn) => void }) {
+  const projects = useStore((s) => s.projects)
+  const worktree = value.target.kind === 'new-session' && value.target.worktree
+  if (projects.length === 0) return <AddProject worktree={worktree} onPick={onPick} />
+  return projects.map((p) => {
+    const on = value.projectId === p.id
+    return (
+      <button key={p.id} type="button" role="option" aria-checked={on} aria-selected={on} onClick={() => onPick({ projectId: p.id, target: { kind: 'new-session', worktree } })}>
+        <FolderMark />
+        <ProjectName id={p.id} />
+        {on && <Check className="rm-cur" />}
+      </button>
+    )
+  })
+}
+
+function SessionOptions({ value, onPick }: { value: RunsIn; onPick: (v: RunsIn) => void }) {
+  const sessions = useStore((s) => s.sessions)
+  const [query, setQuery] = useState('')
+  const shown = sessions
+    .filter((x) => !x.archived && matches(x, query))
+    .sort((a, b) => b.lastActiveAt - a.lastActiveAt)
+    .slice(0, SESSIONS_SHOWN)
+  return (
+    <>
+      <div className="rin-find">
+        <FilterField
+          placeholder="Find a session"
+          aria-label="Find a session"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={onFilterEscape(query, () => setQuery(''))}
+        />
+      </div>
+      {shown.map((x) => {
+        const on = value.target.kind === 'session' && value.target.sessionId === x.id
+        return (
+          <button key={x.id} type="button" role="option" aria-checked={on} aria-selected={on} onClick={() => onPick({ projectId: x.projectId, target: { kind: 'session', sessionId: x.id } })}>
+            <span className="hash">#</span>
+            <span className="rin-t">{x.title}</span>
+            <span className="meta">
+              <ProjectName id={x.projectId} />
+            </span>
+            {on && <Check className="rm-cur" />}
+          </button>
+        )
+      })}
+    </>
+  )
+}
+
+type Kind = 'new' | 'same'
+
+function firstSession(sessions: readonly Session[], projectId: ProjectId): Session | undefined {
+  const open = sessions
+    .filter((x) => !x.archived && !(x.scheduledRun && !x.scheduledRun.continued))
+    .sort((a, b) => b.lastActiveAt - a.lastActiveAt)
+  return open.find((x) => x.projectId === projectId) ?? open[0]
+}
+
+function useKindSwitch(value: RunsIn, onPick: (v: RunsIn) => void): { kind: Kind; canSame: boolean; switchTo: (k: Kind) => void } {
+  const sessions = useStore((s) => s.sessions)
+  const [last, setLast] = useState<Partial<Record<Kind, RunsIn>>>({})
+  const kind: Kind = value.target.kind === 'session' ? 'same' : 'new'
+  const fallback = firstSession(sessions, value.projectId)
+  const switchTo = (k: Kind): void => {
+    const next =
+      last[k] ??
+      (k === 'same'
+        ? fallback && { projectId: fallback.projectId, target: { kind: 'session' as const, sessionId: fallback.id } }
+        : { projectId: value.projectId, target: { kind: 'new-session' as const, worktree: false } })
+    if (!next) return
+    setLast({ ...last, [kind]: value })
+    onPick(next)
+  }
+  return { kind, canSame: !!last.same || !!fallback, switchTo }
+}
+
 export function RunsInPicker({ value, projectsOnly, onPick }: { value: RunsIn; projectsOnly: boolean; onPick: (v: RunsIn) => void }) {
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const { kind, canSame, switchTo } = useKindSwitch(value, onPick)
+  const options: Option<Kind>[] = [
+    { value: 'new', label: 'New session each time' },
+    { value: 'same', label: 'Same session each time', disabled: projectsOnly || !canSame }
+  ]
   return (
     <>
+      <Seg label="Runs in" value={kind} options={options} onPick={switchTo} />
       <button
         ref={trigger}
         type="button"
         className="pick rin"
         aria-haspopup="listbox"
         aria-expanded={!!menu}
-        aria-label="Runs in"
+        aria-label={kind === 'same' ? 'Session' : 'Project'}
         onClick={(e) => setMenu(menu ? null : menuUnder(e.currentTarget))}
       >
         <RunsInValue value={value} />
         <ChevMark />
       </button>
-      {menu && <RunsInMenu value={value} pos={menu} projectsOnly={projectsOnly} onPick={onPick} onClose={() => setMenu(null)} trigger={trigger} />}
+      {menu && <RunsInMenu value={value} pos={menu} onPick={onPick} onClose={() => setMenu(null)} trigger={trigger} />}
     </>
   )
 }

@@ -84,9 +84,7 @@ export class CodexRateLimits implements RateLimitFeed {
     const login = [auth.account, auth.plan, auth.email].join(':')
     const known = this.knownLogin
     this.knownLogin = login
-    if (known === undefined || known === login) return
-    this.forget()
-    void this.read()
+    if (known !== undefined && known !== login) this.forget()
   }
 
   private async refresh(epoch = this.epoch): Promise<EngineLimits | null> {

@@ -86,9 +86,9 @@
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  padding: var(--sp-2) 0;
+  padding: var(--sp-2) var(--sp-1);
   min-height: 0;
-  --rail-lead: 1px;
+  --rail-lead: calc(1px + var(--sp-1));
 }
 .prail-tabs,
 .prail-scope {
@@ -105,7 +105,7 @@
   position: relative;
   width: 100%;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-2);
   cursor: pointer;
   background: transparent;
   color: var(--text-2);
@@ -120,8 +120,14 @@
   height: 20px;
   flex: none;
 }
+.prail-g {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
 .prail-lbl {
-  font: var(--fw-regular) var(--fs-body) / var(--lh-flush) var(--font-ui);
+  font: var(--fw-regular) var(--fs-rail) / var(--lh-flush) var(--font-ui);
   white-space: nowrap;
 }
 .prail-btn:hover {
@@ -134,56 +140,38 @@
 }
 .prail-badge {
   position: absolute;
-  top: 1px;
-  right: 2px;
-  box-sizing: border-box;
-  min-width: calc(16px * var(--ui-k, 1));
-  height: calc(16px * var(--ui-k, 1));
-  padding: 0 3.5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 14%, var(--panel));
+  top: 0;
+  left: 100%;
   color: var(--text-2);
-  font-size: var(--fs-micro);
-  font-weight: var(--fw-medium);
-  line-height: calc(16px * var(--ui-k, 1));
-  text-align: center;
+  font: var(--fw-medium) var(--fs-rail) / 1 var(--font-ui);
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-}
-.prail-btn.active .prail-badge {
-  color: var(--text);
+  white-space: nowrap;
 }
 .prail-badge.attn {
   color: var(--danger);
-  background: var(--danger-soft);
 }
 .prail-badge.inbox {
-  background: var(--msg-soft);
   color: var(--msg);
 }
-.window.rail-folded .prail {
-  padding-inline: var(--sp-1);
-  --rail-lead: calc(1px + var(--sp-1));
+.prail-badge.dot,
+.window.rail-folded .prail-badge.attn {
+  display: block;
+  top: -3px;
+  left: auto;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  font-size: 0;
+  background: var(--danger);
 }
 .window.rail-folded .prail-btn {
   padding: 6px 0;
 }
-.window.rail-folded :is(.prail-btn, .prail-opts, .prail-more) {
-  border-radius: var(--r-2);
-}
 .window.rail-folded .prail-lbl,
 .window.rail-folded .prail-badge {
   display: none;
-}
-.window.rail-folded .prail-badge.attn {
-  display: block;
-  top: 3px;
-  right: 3px;
-  min-width: 0;
-  width: 6px;
-  height: 6px;
-  padding: 0;
-  font-size: 0;
-  background: var(--danger);
 }
 
 .prail-foot {
@@ -269,7 +257,7 @@
   height: 32px;
   flex: none;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-2);
   display: grid;
   place-items: center;
   background: none;
@@ -291,7 +279,7 @@
   height: 32px;
   flex: none;
   border: 0;
-  border-radius: 0;
+  border-radius: var(--r-2);
   display: grid;
   place-items: center;
   background: none;
@@ -371,6 +359,14 @@
 }
 .window:is(.rail-auto, .rail-held) .composer-wrap:not(.in-landing) .composer {
   padding-inline: calc(var(--dock-rail-w) + 16px);
+}
+.window.rail-col .main .thread {
+  align-self: flex-end;
+  width: calc(100% - var(--dock-rail-w));
+  --col-floor: 0px;
+}
+.window.rail-col .composer-wrap:not(.in-landing) .composer {
+  padding-inline: calc(var(--dock-rail-w) + 16px) 16px;
 }
 .prail-edge-dot {
   display: none;

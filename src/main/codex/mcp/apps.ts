@@ -58,10 +58,6 @@ export class CodexApps {
     return this.held
   }
 
-  public preload(): void {
-    this.read(true).catch((err: unknown) => log.warn(`ChatGPT apps preload failed: ${text(err)}`))
-  }
-
   public updated(n: ServerNotification): CodexAppsState | undefined {
     if (n.method !== 'app/list/updated') return undefined
     this.held = appsState(n.params.data)

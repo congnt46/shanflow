@@ -22,8 +22,8 @@ export function EngineWall({ sessionId, engine }: { sessionId: string; engine: E
   const loadEngineAuth = useStore((s) => s.loadEngineAuth)
   const act = useWallAction(engine)
   useEffect(() => {
-    void loadEngineAuth()
-  }, [loadEngineAuth])
+    void loadEngineAuth(undefined, engine)
+  }, [loadEngineAuth, engine])
   useEngineRecheck(true)
   const banner = bannerOf(engine, auth, keyRejected)
   if (!banner || (cardStands && signsIn(banner))) return null

@@ -7,7 +7,7 @@ import { isMacPlatform } from '../lib/keyboard'
 import { chordLabel } from '../lib/chords'
 import { trace } from '../lib/trace'
 import { THEMES } from './options'
-import { CascadeNote, ContrastSlider, PxField, Seg, SetGroup, SettingRow, Switch, TsizeSlider } from './controls'
+import { CascadeNote, ContrastSlider, PxField, Seg, SettingRow, Switch, TsizeSlider } from './controls'
 
 const log = trace('settings')
 
@@ -40,8 +40,6 @@ export function GeneralPanel() {
   const setRevealOpenedSession = useStore((s) => s.setRevealOpenedSession)
   const suggestNextSteps = useStore((s) => s.suggestNextSteps)
   const setSuggestNextSteps = useStore((s) => s.setSuggestNextSteps)
-  const promptSuggest = useStore((s) => s.promptSuggest)
-  const setPromptSuggest = useStore((s) => s.setPromptSuggest)
 
   const write = <T,>(key: string, value: T, apply: (v: T) => void): void => {
     log('write', { scope: 'app', key, value })
@@ -230,19 +228,6 @@ export function GeneralPanel() {
           onChange={(v) => write('notifyOnTurnEnd', v, setNotifyOnTurnEnd)}
         />
       </SettingRow>
-
-      <SetGroup label="Composer">
-        <SettingRow
-          label="Autocomplete"
-          teach="Ghost text ahead of your cursor as you type, written by the helper model. Tab accepts; typing over it dismisses it."
-        >
-          <Switch
-            ariaLabel="Autocomplete"
-            on={promptSuggest}
-            onChange={(v) => write('promptSuggest', v, setPromptSuggest)}
-          />
-        </SettingRow>
-      </SetGroup>
 
       <CascadeNote>
         <b>How settings cascade:</b> app defaults → project overrides → session overrides. The nearest

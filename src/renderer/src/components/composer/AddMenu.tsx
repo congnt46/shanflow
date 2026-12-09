@@ -17,7 +17,7 @@ import { PluginsLauncher } from './PluginsLauncher'
 import { FoldersPanel, addedCount } from './FoldersPanel'
 import { useFolders, type Folders } from './folders'
 import { newViewEngine } from './engine-models'
-import { activeLists } from '../../store/context-window'
+import { activeCaps } from '../../store/context-window'
 import type { PluginsTarget } from '../../store/slices/plugins'
 import type { PillMenu } from './pill-menu'
 import { trace } from '../lib/trace'
@@ -93,6 +93,11 @@ function McpFlyout({ mcp, roster, onManage, onPlugin }: { mcp: SessionMcp; roste
 const hasSkills = (skills: SessionSkills, engine: EngineSkills): boolean =>
   engine.engine ? !!engine.skills?.length : (!!skills.activeId || skills.atStart) && (skills.skills?.length ?? 0) > 0
 
+const skillsTip = (engine: EngineSkills): string | undefined => {
+  if (!engine.engine) return 'This session'
+  return engine.skills?.some((s) => s.readOnly) ? undefined : 'All projects'
+}
+
 function SkillsLauncher({ skills, engine, lit, onOpen }: { skills: SessionSkills; engine: EngineSkills; lit: boolean; onOpen: () => void }) {
   if (!hasSkills(skills, engine)) return null
   return (
@@ -102,7 +107,7 @@ function SkillsLauncher({ skills, engine, lit, onOpen }: { skills: SessionSkills
       className="add-opt"
       aria-haspopup="menu"
       aria-expanded={lit}
-      data-tip={engine.engine ? 'All projects' : 'This session'}
+      data-tip={skillsTip(engine)}
       onClick={onOpen}
     >
       <SkillGlyph className="ao-ic" />
@@ -142,12 +147,13 @@ export function AddMenu({
   const open = pillMenu === 'add'
   const [addChild, setAddChild] = useState<AddChild>(null)
   const newView = useNewView(newProjectId)
-  const newListing = newView && capsOf(newView.engine).lists === 'engine' ? newView : undefined
-  const listsNone = useStore((s) => (newProjectId ? capsOf(newViewEngine(s)).lists : activeLists(s)) === 'none')
+  const newRoster = newView && capsOf(newView.engine).mcp === 'engine' ? newView : undefined
+  const newSkills = newView && capsOf(newView.engine).skills === 'engine' ? newView : undefined
+  const mcpNone = useStore((s) => (newProjectId ? capsOf(newViewEngine(s)) : activeCaps(s)).mcp === 'none')
   const mcp = useSessionMcp(open, newView)
-  const roster = useRosterMcp(open && addChild === 'mcp' && mcp.ownsRoster, newListing)
+  const roster = useRosterMcp(open && addChild === 'mcp' && mcp.ownsRoster, newRoster)
   const skills = useSessionSkills(open, newView?.engine === 'claude' ? newView.projectId : undefined)
-  const engineSkills = useEngineSkills(open, newListing)
+  const engineSkills = useEngineSkills(open, newSkills)
   const folders = useFolders(mcp.activeId, newProjectId)
   const openSettings = useStore((s) => s.openSettings)
   const openPlugins = useStore((s) => s.openPlugins)
@@ -200,13 +206,9 @@ export function AddMenu({
                 <span className="ao-k">{chordLabel('attach')}</span>
               </button>
               <FoldersLauncher folders={folders} lit={addChild === 'dirs'} onOpen={() => drill('dirs')} />
-              {!listsNone && (
-                <>
-                  <SkillsLauncher skills={skills} engine={engineSkills} lit={addChild === 'skill'} onOpen={() => drill('skill')} />
-                  <McpLauncher mcp={mcp} roster={roster} lit={addChild === 'mcp'} onOpen={() => drill('mcp')} />
-                  <PluginsLauncher open={open} onOpen={plugin} />
-                </>
-              )}
+              <SkillsLauncher skills={skills} engine={engineSkills} lit={addChild === 'skill'} onOpen={() => drill('skill')} />
+              {!mcpNone && <McpLauncher mcp={mcp} roster={roster} lit={addChild === 'mcp'} onOpen={() => drill('mcp')} />}
+              <PluginsLauncher open={open} onOpen={plugin} />
             </div>
             {addChild === 'dirs' && <FoldersPanel folders={folders} />}
             {addChild === 'mcp' && (

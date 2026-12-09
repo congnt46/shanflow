@@ -81,6 +81,7 @@ export class CrossAgents {
       prompt: req.prompt,
       startedAt: Date.now()
     })
+    this.host.emit({ type: 'task.updated', sessionId, taskId: spec.taskId, patch: { isBackgrounded: true } })
     void this.run(spec, req, runner)
     return `Started "${req.description}" on ${ENGINE_NAME[req.engine]} in the background (task ${spec.taskId}). It reads and searches but can't change files. Its result reaches you as a task notification when it ends, so don't wait for it or poll.`
   }

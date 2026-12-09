@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { basename } from 'path'
 import { parseAttachedFilesMarker, unnamedFiles } from '@shared/attachments'
-import { startsWithPageNotes, stripPageNotes } from '@shared/page-notes'
+import { stripPageNotes } from '@shared/page-notes'
 import { splitTerminalOutput } from '@shared/terminal-output'
 import type { MessageProvenance, TerminalOutputPart, UserNest, WakeTask } from '@shared/protocol'
 import { extractText } from '../tool-format'
@@ -26,6 +26,19 @@ export const COMPACT_CONTINUATION_PREFIX = 'This session is being continued from
 const WORKFLOW_TASK_TAG = '[Workflow harness — computed task]'
 
 const LOCAL_COMMAND_RE = /^<(?:command-name|local-command-caveat)>/
+
+const MACHINE_TAG_RE = new RegExp(
+  `^<(?:${[
+    'system[-_]reminder', 'command-[a-z-]+', 'skill-format', 'bash-[a-z-]+', 'local-command-[a-z]+', 'fork(?:ed)?-[a-z-]+',
+    'task-notification', 'teammate-message', 'cross-session-message', 'agent-message', 'coordinator-relay', 'slack-[a-z-]+',
+    'remote-review[a-z-]*', 'queued-remote-notifications', '(?:message|staged)-files-[a-z-]+', 'artifact-[a-z-]+',
+    'user-prompt-submit-hook', 'post-tool-use-hook', 'user-memory-input', 'ide_[a-z_]+', 'mcp-[a-z-]+', 'new-diagnostics',
+    'channel', 'wake', 'pasted_content', 'fetched-web-content', 'untrusted-[a-z-]+', 'voice-call-talk', 'browser_instruction',
+    'team_process', 'role_(?:charter|ownership)'
+  ].join('|')})(?=[\\s>])`
+)
+
+const isMachineTag = (text: string): boolean => MACHINE_TAG_RE.test(text.trimStart())
 
 export type UserFrameKind =
   | 'prompt'
@@ -127,7 +140,7 @@ function onlyNotifications(content: FrameMessage['content']): boolean {
 
 function leadText(content: FrameMessage['content']): string {
   if (typeof content === 'string') return content
-  const lead = content?.find((b) => b?.type === 'text' && typeof b.text === 'string' && !b.text.trimStart().startsWith('<'))
+  const lead = content?.find((b) => b?.type === 'text' && typeof b.text === 'string' && !isMachineTag(b.text))
   return lead?.text ?? ''
 }
 
@@ -143,8 +156,7 @@ function classifyString(content: string, frame: TranscriptFrame): ClassifiedUser
   const task = workflowTask(text)
   if (task) return classified('prompt', { text: task })
   if (LOCAL_COMMAND_RE.test(text)) return classified('local-command')
-  const framed = text.startsWith('<') && !startsWithPageNotes(text)
-  if (!text || frame.isMeta || framed || text.startsWith('[')) return classified('silent')
+  if (!text || frame.isMeta || isMachineTag(text)) return classified('silent')
   const { own, ...carried } = ownText(text)
   return classified('prompt', { ...splitTerminalOutput(stripPageNotes(typedForm(own))), ...carried })
 }
@@ -157,7 +169,7 @@ function ownText(entry: string): { own: string; carried?: ClassifiedUserFrame } 
 function sortText(t: string, texts: string[], framed: ClassifiedUserFrame[]): void {
   const app = texts.length ? appPrompt(t) : null
   if (app) framed.push(app)
-  else if (t && !t.startsWith('<')) texts.push(t)
+  else if (t && !isMachineTag(t)) texts.push(t)
 }
 
 function classifyBlocks(content: FrameContentBlock[], frame: TranscriptFrame): ClassifiedUserFrame {

@@ -59,4 +59,6 @@ export function classify(toolName: string): ActionKind {
 
 export const isWrapUp = (tool: string | undefined): boolean => tool === WRAP_UP_TOOL
 
+export const isTurnChromeTool = (tool: string | undefined): boolean => tool === WRAP_UP_TOOL || tool === UPDATE_PLAN_TOOL
+
 export const isCodeReview = (tool: string | undefined): boolean => tool === REPORT_CODE_REVIEW_TOOL

@@ -101,6 +101,7 @@ function useHostPlacement(host: React.RefObject<HTMLDivElement | null>, pages: r
       frame = 0
       const slot = visibleSlot()
       writePlaces(host.current, placePages(pages, slot, last.current, windowSize()), last.current)
+      writeLayer(host.current)
       const now = slot?.pageId ?? null
       if (now !== reported.current) window.api.browserShown(now).catch(() => {})
       reported.current = now
@@ -153,6 +154,12 @@ function writePlaces(host: HTMLElement | null, places: Map<string, PagePlace>, l
   }
   const ground = host.querySelector<HTMLElement>('.brw-ground')
   if (ground) writeGround(ground, groundRect(places))
+}
+
+function writeLayer(host: HTMLElement | null): void {
+  const over = browserSlot()?.el.closest('.ladder-float, .ladder-popover')
+  const layer = over ? (over.classList.contains('ladder-float') ? 'float' : 'popover') : 'dock'
+  if (host && host.dataset['layer'] !== layer) host.dataset['layer'] = layer
 }
 
 function writeGround(ground: HTMLElement, rect: Rect | null): void {

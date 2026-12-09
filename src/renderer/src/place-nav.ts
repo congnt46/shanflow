@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useStore } from './store'
 import { navTarget, placeOf, type NavPlace } from './store/slices/nav-history'
 import { trace } from './components/lib/trace'
+import { focusRowOnMount } from './components/schedules/focus'
 
 type AppState = ReturnType<typeof useStore.getState>
 
@@ -23,6 +24,12 @@ export function openSessionAnywhere(s: AppState, id: string): void {
 }
 
 export function stepPlace(s: AppState, dir: 1 | -1, sessionsOnly = false): void {
+  const task = dir === -1 && !sessionsOnly ? taskPage(s) : null
+  if (task) {
+    focusRowOnMount(task)
+    s.openSchedules(null)
+    return
+  }
   const to = s.stepNav(dir, sessionsOnly)
   if (!to) return
   log('place.step', { dir, view: to.view, sessionsOnly })
@@ -30,7 +37,9 @@ export function stepPlace(s: AppState, dir: 1 | -1, sessionsOnly = false): void 
   else OPEN_PAGE[to.view](s)
 }
 
-export const canStepPlace = (s: AppState, dir: 1 | -1): boolean => navTarget(s, dir) !== undefined
+const taskPage = (s: AppState): string | null => (s.view === 'schedules' ? s.scheduleTaskId : null)
+
+export const canStepPlace = (s: AppState, dir: 1 | -1): boolean => (dir === -1 && !!taskPage(s)) || navTarget(s, dir) !== undefined
 
 export function useNavRecorder(): void {
   useEffect(() => {

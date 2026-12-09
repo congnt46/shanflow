@@ -6,6 +6,8 @@ import { turnRunning } from '../../../store/session-status'
 import { Rewind, Mail, Code, RenderedPage, NestDown } from '../../icons'
 import { InlineImage } from '../prose/InlineImage'
 import { UserBubble } from '../prose/UserBubble'
+import { useMentionPeers } from '../prose/renderUserText'
+import { scanUserText } from '../prose/userText'
 import { splitImageRefs } from '../../lib/user-wire'
 import { quotesAsMarkdown } from '../prose/UserQuote'
 import { foldTokens } from '../prose/userTokens'
@@ -174,6 +176,9 @@ function NextReplyBody({ reply }: { reply: NextReply }) {
   )
 }
 
+const formatsWhole = (item: UserItem, text: string, folds: number, peers: ReadonlyMap<string, string>): boolean =>
+  !item.doc && !folds && scanUserText(text, peers, item.terminalOutput ?? []).every((m) => m.kind === 'url')
+
 function specialBody(item: UserItem, reply: NextReply | undefined): { cls: string; body: ReactNode } | undefined {
   if (reply) return { cls: ' is-next', body: <NextReplyBody reply={reply} /> }
   const fix = parseFixMessage(item.text)
@@ -183,10 +188,11 @@ function specialBody(item: UserItem, reply: NextReply | undefined): { cls: strin
 export const UserTurn = memo(function UserTurn({ item, reply }: { item: UserItem; reply?: NextReply | undefined }) {
   const magnify = useMagnify('user', () => item.text, () => item.id)
   const unsend = useStore((s) => unsendPhase(s, item.id))
-  const [markdown, setMarkdown] = useState(false)
+  const peers = useMentionPeers()
   const { paths, rest } = splitImageRefs(item.text)
   const sent = item.images ?? []
   const { text, tokens } = foldTokens(rest, sent, item.pastedSizes)
+  const [markdown, setMarkdown] = useState(() => formatsWhole(item, text, tokens.length, peers))
   const imgs = [
     ...sent.map((src) => ({ src })),
     ...paths.slice(sent.length).map((path) => ({ path }))

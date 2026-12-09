@@ -65,6 +65,44 @@ export class ViewerFileWatchers {
   }
 }
 
+export interface WatchSender {
+  readonly id: number
+  isDestroyed(): boolean
+  send(channel: string, payload: { path: string }): void
+  once(event: 'destroyed', listener: () => void): unknown
+}
+
+export class SenderFileWatchers {
+  private readonly bySender = new Map<number, ViewerFileWatchers>()
+
+  public constructor(
+    private readonly channel: string,
+    private readonly watchDir: DirWatcher = defaultDirWatcher
+  ) {}
+
+  public watch(path: string, sender: WatchSender): void {
+    this.forSender(sender).watch(path)
+  }
+
+  public unwatch(path: string, sender: WatchSender): void {
+    this.bySender.get(sender.id)?.unwatch(path)
+  }
+
+  private forSender(sender: WatchSender): ViewerFileWatchers {
+    const known = this.bySender.get(sender.id)
+    if (known) return known
+    const watchers = new ViewerFileWatchers((path) => {
+      if (!sender.isDestroyed()) sender.send(this.channel, { path })
+    }, this.watchDir)
+    this.bySender.set(sender.id, watchers)
+    sender.once('destroyed', () => {
+      watchers.closeAll()
+      this.bySender.delete(sender.id)
+    })
+    return watchers
+  }
+}
+
 function defaultDirWatcher(dir: string, onChange: (filename: string | null) => void): DirWatchHandle {
   let watcher: FSWatcher
   try {

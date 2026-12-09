@@ -28,10 +28,6 @@ export class CodexEngineMcpRoster implements EngineMcpRoster {
     return this.feed.onChange(() => listener())
   }
 
-  public preload(): void {
-    this.feed.preloadApps()
-  }
-
   public setEnabled(cwd: string, name: string, enabled: boolean, agentSessionId?: string): Promise<void> {
     const threadId = threadOf(agentSessionId)
     const app = this.appOf(cwd, threadId, name)

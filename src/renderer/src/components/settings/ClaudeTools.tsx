@@ -71,7 +71,7 @@ function HelperModelRow() {
   return (
     <SettingRow
       label="Helper model"
-      teach="The small, fast model behind the app’s own quick jobs — session titles, short summaries, composer autocomplete. It never writes files, and it runs on Claude whatever engine a session uses."
+      teach="The small, fast model behind the app’s own quick jobs — session titles and short summaries. It never writes files, and it runs on Claude whatever engine a session uses."
     >
       <select
         className="cascade-pick"

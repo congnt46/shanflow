@@ -74,13 +74,17 @@ function RouteWord({ trusted, relation }: Pick<Receipt, 'trusted' | 'relation'>)
   )
 }
 
-function SentRecord({ receipt }: { receipt: Receipt }) {
+export function SentStandIn({ targetTitle, title, body }: Pick<Receipt, 'targetTitle' | 'title' | 'body'>) {
+  return <SentRecord receipt={{ targetTitle, title, body, queued: false }} standIn />
+}
+
+function SentRecord({ receipt, standIn }: { receipt: Receipt; standIn?: boolean }) {
   const { targetTitle, title, queued, at, declined, trusted, relation, body } = receipt
   const key = openKey(targetTitle, title)
   const [open, setOpen] = useState(() => openedOnSend.has(key))
   useEffect(() => {
-    openedOnSend.delete(key)
-  }, [key])
+    if (!standIn) openedOnSend.delete(key)
+  }, [key, standIn])
   return (
     <div className="act sent">
       <div className="act-h">

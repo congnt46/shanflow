@@ -160,6 +160,16 @@ function RunControl({
   )
 }
 
+export function AddrHost({ host }: { host: string }): React.JSX.Element {
+  const local = host.startsWith('localhost') ? 'localhost' : ''
+  return (
+    <span className="ah">
+      {local && <span className="ah-l">{local}</span>}
+      {host.slice(local.length)}
+    </span>
+  )
+}
+
 function LiveEnd({ run, onOpenAddress }: { run: SmartRunView; onOpenAddress: (url: string) => void }): React.JSX.Element {
   const address = readyAddress(run)
   if (address)
@@ -172,7 +182,7 @@ function LiveEnd({ run, onOpenAddress }: { run: SmartRunView; onOpenAddress: (ur
           onOpenAddress(address.url)
         }}
       >
-        {address.host}
+        <AddrHost host={address.host} />
         <OpenMark />
       </button>
     )

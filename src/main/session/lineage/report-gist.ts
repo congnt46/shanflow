@@ -1,5 +1,5 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import type { CodeReviewOpenFinding, HistoryItem, HistoryPage } from '@shared/protocol'
+import type { CodeReviewOpenFinding, HistoryItem, HistoryPage, SessionId, StoredNestRecord } from '@shared/protocol'
 import { deriveCodeReviews, openFindings, type CodeReviewEvent } from '@shared/code-review'
 import { GIST_CUT, GIST_MAX_CHARS } from '@shared/nesting'
 
@@ -19,7 +19,7 @@ function endedTurn(page: HistoryPage, endedAt: number): HistoryItem[] {
   return next < 0 ? page.items : page.items.slice(0, next)
 }
 
-function turnReply(page: HistoryPage, endedAt: number): string | undefined {
+export function turnReply(page: HistoryPage, endedAt: number): string | undefined {
   const turn = endedTurn(page, endedAt)
   for (let i = turn.length - 1; i >= 0; i--) {
     const it = turn[i]
@@ -49,4 +49,8 @@ export function reportFindings(page: HistoryPage): CodeReviewOpenFinding[] {
     it.kind === 'action' && it.card.codeReview ? [{ kind: 'call', id: it.card.id, call: it.card.codeReview }] : []
   )
   return openFindings(deriveCodeReviews(calls))
+}
+
+export function reportsTo(records: readonly StoredNestRecord[], parentId: SessionId): Array<{ at: number }> {
+  return records.filter((r) => r.kind === 'reported' && r.peerId === parentId)
 }

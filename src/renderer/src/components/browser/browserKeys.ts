@@ -58,12 +58,21 @@ const step = (dir: 1 | -1): Binding<AppState> => ({
   }
 })
 
-const pageEsc: Binding<AppState> = {
-  run: (s) => (s.turnNotices.length ? s.clearTurnNotices() : s.browserFull ? s.setBrowserFull(false) : focusComposer())
+function pageEsc(s: AppState): void {
+  if (s.turnNotices.length) s.clearTurnNotices()
+  else if (!leaveOverlay(s)) focusComposer()
+}
+
+function leaveOverlay(s: AppState): boolean {
+  const popped = s.browserPop && s.activeId
+  if (s.browserFull) s.setBrowserFull(false)
+  else if (s.browserFloat) s.closeBrowser()
+  else if (popped) s.showBrowserPage(popped, null)
+  return s.browserFull || s.browserFloat || !!popped
 }
 
 export const browserBindings: Bindings<AppState> = {
-  pageEsc,
+  pageEsc: { run: pageEsc },
   browserReload: nav('reload'),
   browserHardReload: nav('hardReload'),
   browserBack: step(-1),

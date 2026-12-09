@@ -260,6 +260,9 @@
   overflow: hidden;
   animation: popover-in 0.16s ease;
 }
+.ladder-popover.term-detail:not(.placed) {
+  height: min(680px, 78%);
+}
 @media (prefers-reduced-motion: reduce) {
   .ladder-float,
   .ladder-popover {
@@ -663,21 +666,6 @@
   top: 50%;
   width: min(420px, 80vw);
 }
-.item-head .glyph {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-}
-.item-head .glyph.run {
-  background: var(--term-ok);
-}
-.item-head .glyph.idle {
-  border: 1.5px solid var(--text-3);
-}
-.item-head .glyph.wait {
-  border: 1.5px solid var(--accent);
-}
 .ladder-dock.term-detail:not(.full) .ladder-head .vm-cur {
   display: none;
 }
@@ -727,6 +715,9 @@
 .term-view .term-host .xterm-screen {
   height: 100%;
 }
+.term-view .term-host .xterm-viewport {
+  background-color: var(--term-bg) !important;
+}
 
 
 :root {
@@ -757,7 +748,6 @@
   overflow-y: auto;
 }
 .ladder-dock.has-aside .ladder-head {
-  height: 31px;
   box-sizing: border-box;
 }
 .term-none {

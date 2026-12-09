@@ -2,8 +2,8 @@
 import type { AgentSummary, EngineSkill, SlashCommand } from '@shared/protocol'
 
 export interface EnginePalette {
-  skills(cwd: string): Promise<EngineSkill[]>
+  skills(cwd: string, quick?: boolean): Promise<EngineSkill[]>
   setSkillEnabled(path: string, enabled: boolean): Promise<void>
   agents(cwd: string): Promise<AgentSummary[]>
-  commands?(sessionId: string): SlashCommand[]
+  commands?(sessionId: string, skills?: SlashCommand[]): SlashCommand[]
 }

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { protocol, session, type Session } from 'electron'
 import { readFileSync, statSync } from 'fs'
-import { dirname, extname, sep } from 'path'
+import { dirname, extname, relative, sep } from 'path'
 import { canonicalPath } from '../allowed-root'
 import { resolveWithin } from './file-viewer'
 
@@ -81,8 +81,8 @@ export function mountDemo(fileAbsPath: string, roots: string[]): { url: string }
   })
 
   mountedRoot = root
-  const rel = canonicalPath(fileAbsPath).slice(root.length).replace(/^\/+/, '') || 'index.html'
-  return { url: `${DEMO_SCHEME}://demo/${rel.split('/').map(encodeURIComponent).join('/')}` }
+  const rel = relative(root, file) || 'index.html'
+  return { url: `${DEMO_SCHEME}://demo/${rel.split(sep).map(encodeURIComponent).join('/')}` }
 }
 
 export function unmountDemo(): void {

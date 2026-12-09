@@ -44,7 +44,8 @@ export interface EngineCapabilities {
   liveMode: boolean
   efforts: readonly ThinkingMode[]
   steer: SteerTraits
-  lists: 'claude-disk' | 'engine' | 'none'
+  skills: 'claude-disk' | 'engine'
+  mcp: 'claude-disk' | 'engine' | 'none'
   asides: boolean
   rewind: boolean
   fork: boolean
@@ -54,7 +55,7 @@ export interface EngineCapabilities {
   nests: boolean
   subAgents: boolean
   idleCompact: boolean
-  remote: 'claude-bridge' | 'codex-env' | false
+  remote: 'claude-bridge' | 'codex-env' | 'session-command' | false
 }
 
 export interface EngineDownload {
@@ -127,7 +128,7 @@ export type AgyTerminalRun = 'login' | 'verify' | 'logout'
 export interface EngineApi {
   getEngineAuth(engine: ExternalEngine, recheck?: EngineRecheck): Promise<EngineAuth>
   getClaudeAuth(): Promise<ClaudeLogin>
-  getClaudeSignIn(): Promise<ClaudeSignIn | null>
+  getClaudeSignIn(recheck?: 'read'): Promise<ClaudeSignIn | null>
   signOutClaude(): Promise<boolean>
   startClaudeConsoleSignIn(): Promise<ClaudeSignInOutcome>
   claudeSignInLink(): Promise<string | null>

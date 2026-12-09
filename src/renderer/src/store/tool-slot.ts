@@ -32,9 +32,9 @@ const DEFAULTS: Record<ToolId, ToolSlotAdapter> = {
     }
   },
   browser: {
-    show: (s, p) => s.setBrowserFull(p === 'full'),
+    show: (s, p) => s.placeBrowser(p),
     hide: (s) => {
-      if (s.browserFull || browserOnScreen(s)) s.closeBrowser()
+      if (browserOnScreen(s)) s.closeBrowser()
     }
   },
   terminal: {

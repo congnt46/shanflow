@@ -11,5 +11,6 @@
   "alwaysOptions": false,
   "elicitation": true,
   "autoCompactRatio": 0.8,
-  "toolNames": {}
+  "toolNames": {},
+  "remote": { "command": false, "link": "reply", "phonePrompt": "user_message_chunk", "turnEnd": "usage_update", "answeredElsewhere": "cancel_request", "persistsAcrossResume": false }
 }

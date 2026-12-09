@@ -554,13 +554,27 @@ button.compact-mark:is(:hover, .is-open) .cm-chev {
   font-weight: var(--fw-medium);
   color: var(--text-2);
 }
+.go-others {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.go-others .lead {
+  margin-right: 2px;
+  font-size: var(--fs-ui);
+  color: var(--text-3);
+}
+.go-group {
+  display: contents;
+}
 .go-other {
   display: inline-flex;
   align-items: center;
   gap: 7px;
   height: 28px;
   padding: 0 11px;
-  margin-top: 12px;
   border: 1px solid var(--border-strong);
   border-radius: var(--r-2);
   background: transparent;

@@ -15,6 +15,7 @@ import type { PermissionOutcome, PermissionRequest, SessionUpdate } from './wire
 
 export class AsideTurn {
   private text = ''
+  public readonly refused: string[] = []
   private readonly calls = new Map<string, AcpPayload>()
   private readonly lookups = new Map<string, AsideLookup>()
   private readonly fence: ReadFence
@@ -47,7 +48,11 @@ export class AsideTurn {
   private async permission(req: PermissionRequest): Promise<PermissionOutcome> {
     const call = payloadOf(this.calls.get(req.toolCall.toolCallId), req.toolCall)
     this.calls.set(call.toolCallId, call)
-    if (kindOf(call, this.toolNames) !== 'fetch') return outcomeFor(req.options, this.fence.allows(call) ? 'allow' : 'deny')
+    if (kindOf(call, this.toolNames) !== 'fetch') {
+      const allowed = this.fence.allows(call)
+      if (!allowed) this.refused.push(call.title.slice(0, 80))
+      return outcomeFor(req.options, allowed ? 'allow' : 'deny')
+    }
     const lookup = webLookup(call.toolCallId, toolRefOf(call, this.toolNames))
     if (!(await this.stream.approveWeb(lookup))) return outcomeFor(req.options, 'deny')
     this.show({ ...lookup, state: 'reading' })

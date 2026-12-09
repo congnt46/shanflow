@@ -4,7 +4,7 @@ import { docZoom } from '../../../fontScale'
 import { PANEL_FLOOR_PX } from './mode'
 
 export interface DragEdgeProps {
-  side?: 'left' | 'right'
+  side?: 'left' | 'right' | 'top'
   label: string
   min?: () => number
   max: () => number
@@ -20,6 +20,7 @@ const floor = (): number => PANEL_FLOOR_PX
 export function DragEdge({ side = 'left', label, min = floor, max, width, set, className }: DragEdgeProps): React.JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
   const sign = side === 'right' ? 1 : -1
+  const vertical = side === 'top'
 
   const aria = (): void => {
     const el = ref.current
@@ -44,18 +45,18 @@ export function DragEdge({ side = 'left', label, min = floor, max, width, set, c
     if (e.button !== 0) return
     e.preventDefault()
     const el = e.currentTarget
-    const x0 = e.clientX
+    const x0 = vertical ? e.clientY : e.clientX
     const w0 = width()
     const zoom = docZoom()
     el.classList.add('drag')
-    document.body.classList.add('edge-dragging', 'panel-dragging')
-    const move = (ev: PointerEvent): void => put(w0 + (sign * (ev.clientX - x0)) / zoom)
+    document.body.classList.add('edge-dragging', 'panel-dragging', ...(vertical ? ['edge-rows'] : []))
+    const move = (ev: PointerEvent): void => put(w0 + (sign * ((vertical ? ev.clientY : ev.clientX) - x0)) / zoom)
     const up = (): void => {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       window.removeEventListener('pointercancel', up)
       el.classList.remove('drag')
-      document.body.classList.remove('edge-dragging', 'panel-dragging')
+      document.body.classList.remove('edge-dragging', 'panel-dragging', 'edge-rows')
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', up)
@@ -64,7 +65,7 @@ export function DragEdge({ side = 'left', label, min = floor, max, width, set, c
 
   const keyWidth = (key: string, shift: boolean): number | null | undefined => {
     const step = shift ? BIG_STEP : STEP
-    switch (key) {
+    switch (vertical ? key.replace('Up', 'Left').replace('Down', 'Right') : key) {
       case 'ArrowLeft':
         return width() - sign * step
       case 'ArrowRight':
@@ -90,9 +91,9 @@ export function DragEdge({ side = 'left', label, min = floor, max, width, set, c
   return (
     <div
       ref={ref}
-      className={`drag-edge${className ? ` ${className}` : ''}`}
+      className={`drag-edge${vertical ? ' top' : ''}${className ? ` ${className}` : ''}`}
       role="separator"
-      aria-orientation="vertical"
+      aria-orientation={vertical ? 'horizontal' : 'vertical'}
       aria-label={label}
       tabIndex={0}
       onPointerDown={onPointerDown}

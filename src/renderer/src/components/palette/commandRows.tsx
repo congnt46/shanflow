@@ -1,5 +1,4 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { offersRemote } from '@shared/engines'
 import { isolatedIn, type Session } from '@shared/protocol'
 import { shortcut } from '@shared/shortcuts/registry'
 import type { useStore } from '../../store'
@@ -13,6 +12,7 @@ import { openRecent } from '../titlebar/recent-roster'
 import { inListedWorktree } from '../../store/session-sort'
 import { contextReadout } from '../titlebar/context-readout'
 import { sessionEngineOf } from '../../store/context-window'
+import { remoteOffered } from '../../store/remote-status'
 import { turnRunning } from '../../store/session-status'
 import { MOVE_HELD, moveHeldBy, moveHeldTip } from '../../store/worktree-move'
 import { lastSession, renameActive } from '../../session-nav'
@@ -141,6 +141,7 @@ function goRows(s: AppState): Row[] {
     { ...command('quickOpen', 'Open file…', () => s.openCommandPalette('files'), { icon: 'file', words: ['quick open', 'go to file'] }), scope: 'files' },
     command('settings', 'Settings', () => s.openSettings(), { icon: 'settings', words: ['options'] }),
     command('recent', 'Recent sessions', () => openRecent(s.lastSessionId), { icon: 'recent', words: ['roster'] }),
+    command('searchAll', 'Search all sessions', () => s.openSearch(), { icon: 'search', words: ['find', 'transcripts', 'messages'] }),
     command('session.prev', 'Previous session', () => stepPlace(s, -1, true), { icon: 'prev' }),
     command('session.next', 'Next session', () => stepPlace(s, 1, true), { icon: 'next' }),
     command('session.last', 'Last session', () => lastSession(s), { icon: 'last', words: ['toggle', 'previous', 'back', 'switch'] }),
@@ -154,6 +155,7 @@ function panelRows(s: AppState): Row[] {
     rail(s, 'details', 'Details', <DetailsGlyph />),
     rail(s, 'browser', 'Browser', <GlobeGlyph />),
     rail(s, 'terminal', 'Terminal', <TerminalToolGlyph />),
+    command('terminalBottom', 'Terminal: Bottom', () => s.placeTerminal('bottom'), { icon: <TerminalToolGlyph />, words: ['panel', 'under'] }),
     rail(s, 'tasks', 'Background tasks', null),
     command('workflow', 'Current workflow', () => openWorkflow(s, s.activeId!)),
     command('sidePanel', 'Side panel', () => s.pressSideToggle(), { words: ['show', 'hide'] }),
@@ -175,7 +177,7 @@ function sessionRows(s: AppState): Row[] {
     ...(id && worktree ? [command('branchDiff', 'Read the branch diff', () => s.openReviewScoped(id, worktree.base), { also: worktree.base })] : []),
     ...(id && running ? [command('stop', 'Stop the agent', () => void s.interrupt(id), { words: ['interrupt'] })] : []),
     ...(session ? [row('schedule-here', 'Schedule a prompt in this session…', () => schedulePromptHere(s))] : []),
-    ...(session && offersRemote(session) ? [row('remote', 'Remote control', () => s.openRemoteControl(), { words: ['phone'] })] : [])
+    ...(session && remoteOffered(s, session) ? [row('remote', 'Remote control', () => s.openRemoteControl(), { words: ['phone'] })] : [])
   ]
 }
 

@@ -3,7 +3,6 @@ import type { SessionId } from './brand'
 
 export interface SearchScope {
   projectIds?: string[]
-  sessionId?: string
 }
 
 export interface SearchPassage {

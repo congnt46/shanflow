@@ -72,7 +72,7 @@ export function AntigravityPanel({ active }: { active: boolean }) {
   const auth = useStore((s) => s.engineAuth.antigravity)
   const loadEngineAuth = useStore((s) => s.loadEngineAuth)
   useEffect(() => {
-    if (active) void loadEngineAuth()
+    if (active) void loadEngineAuth(undefined, 'antigravity')
   }, [loadEngineAuth, active])
   useEngineRecheck(false, active)
   if (!auth) return null

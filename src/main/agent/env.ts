@@ -31,7 +31,6 @@ const SDK_CLIENT_APP = `shanflow/${appVersion}`
 const REQUEST_TYPE_HEADER = 'X-CC-Request-Type'
 export type SpawnRequestType =
   | 'main'
-  | 'suggest'
   | 'models'
   | 'mcp-status'
   | 'draft'

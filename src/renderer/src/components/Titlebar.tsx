@@ -9,6 +9,7 @@ import { AttentionRoster } from './titlebar/AttentionRoster'
 import { NavPair } from './titlebar/NavPair'
 import { ContextMeter } from './titlebar/ContextMeter'
 import { ParentCrumb } from './titlebar/ParentCrumb'
+import { ScheduledCrumb } from './titlebar/ScheduledCrumb'
 import { RemoteControl } from './titlebar/RemoteControl'
 import { RepeatChip, RunChip } from './titlebar/ScheduleChip'
 import { UpdateLink } from './titlebar/UpdateLink'
@@ -27,6 +28,17 @@ const VIEW_NAME: Partial<Record<View, string>> = { new: 'New session', history: 
 function TitleText({ view }: { view: View }) {
   const name = VIEW_NAME[view]
   return name ? <>ShanFlow <span className="repo">— {name}</span></> : <>ShanFlow</>
+}
+
+function PlaceTitle({ view, session }: { view: View; session: Session | undefined }) {
+  const onTaskPage = useStore((s) => s.view === 'schedules' && s.schedules.some((t) => t.id === s.scheduleTaskId))
+  if (view === 'session' && session) return <SessionTitle session={session} />
+  if (onTaskPage) return <ScheduledCrumb />
+  return (
+    <span className="tb-title-text">
+      <TitleText view={view} />
+    </span>
+  )
 }
 
 export function Titlebar() {
@@ -65,13 +77,7 @@ export function Titlebar() {
         {offersPhone(view, session) && <RemoteControl />}
         <ParentCrumb />
         <RunChip />
-        {view === 'session' && session ? (
-          <SessionTitle session={session} />
-        ) : (
-          <span className="tb-title-text">
-            <TitleText view={view} />
-          </span>
-        )}
+        <PlaceTitle view={view} session={session} />
         <RepeatChip />
       </div>
       <div className="tb-right no-drag">

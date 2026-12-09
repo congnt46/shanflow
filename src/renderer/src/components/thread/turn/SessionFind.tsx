@@ -36,16 +36,19 @@ function computeRanges(root: HTMLElement, query: string): Range[] {
 export function SessionFind({
   sessionId,
   colRef,
-  reveal
+  reveal,
+  showWhole
 }: {
   sessionId: string
   colRef: RefObject<HTMLDivElement | null>
   reveal: (el: Element, how: ScrollIntoViewOptions) => void
+  showWhole: (on: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [activeIdx, setActiveIdx] = useState(0)
   const [total, setTotal] = useState(0)
+  const [scan, setScan] = useState(0)
   const ranges = useRef<Range[]>([])
   const barRef = useRef<HTMLDivElement>(null)
   const length = useStore((s) => s.threads[sessionId]?.length ?? 0)
@@ -68,6 +71,18 @@ export function SessionFind({
   )
 
   useEffect(() => {
+    showWhole(open)
+  }, [open])
+
+  useEffect(() => {
+    const root = colRef.current
+    if (!open || !root) return
+    const watch = new MutationObserver(() => setScan((n) => n + 1))
+    watch.observe(root, { childList: true, subtree: true, characterData: true })
+    return () => watch.disconnect()
+  }, [open, colRef])
+
+  useEffect(() => {
     const root = colRef.current
     if (!open || !query || !root) {
       ranges.current = []
@@ -81,22 +96,27 @@ export function SessionFind({
     ranges.current = computeRanges(root, query)
     setTotal(ranges.current.length)
     setActiveIdx((i) => Math.max(0, Math.min(i, ranges.current.length - 1)))
-  }, [open, query, length, colRef])
+  }, [open, query, length, scan, colRef])
 
   useEffect(() => setActiveIdx(0), [open, query])
 
+  const current = (): Range | undefined => ranges.current[Math.min(activeIdx, ranges.current.length - 1)]
+
   useEffect(() => {
     if (!canHighlight()) return
-    const all = ranges.current
-    if (!all.length) {
+    const cur = current()
+    if (!cur) {
       CSS.highlights.delete(HL_ALL)
       CSS.highlights.delete(HL_CUR)
       return
     }
-    const cur = all[Math.min(activeIdx, all.length - 1)]
-    if (!cur) return
-    CSS.highlights.set(HL_ALL, new Highlight(...all))
+    CSS.highlights.set(HL_ALL, new Highlight(...ranges.current))
     CSS.highlights.set(HL_CUR, new Highlight(cur))
+  }, [activeIdx, total, open, query, scan])
+
+  useEffect(() => {
+    const cur = current()
+    if (!cur) return
     const show = () => reveal(cur.startContainer.parentElement!, { block: 'center' })
     if (openFoldHolding(cur.startContainer)) requestAnimationFrame(show)
     else show()

@@ -113,6 +113,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
   padding: var(--sp-6);
 }
 .search-surface .searchcol {
@@ -480,6 +481,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .search-surface .recent-row {
   display: flex;

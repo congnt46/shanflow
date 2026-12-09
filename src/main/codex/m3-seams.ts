@@ -79,7 +79,6 @@ export interface McpRosterFeed extends EngineFeed {
   setEnabled(cwd: string, target: McpToggleTarget, enabled: boolean, threadId?: string): Promise<void>
   onChange(listener: (view: CodexMcpRosterView) => void): () => void
   refreshApps(): Promise<CodexAppsState | undefined>
-  preloadApps(): void
   heldApps(): CodexAppsState | undefined
 }
 

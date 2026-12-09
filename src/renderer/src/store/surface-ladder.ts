@@ -16,6 +16,7 @@ export type SurfaceId =
   | 'changesOut'
   | 'filesOut'
   | 'terminalOut'
+  | 'terminalBottom'
   | 'detailsOut'
   | 'tasksOut'
   | 'browser'
@@ -46,7 +47,7 @@ export const SURFACE_LADDER: readonly SurfaceRung[] = [
   { id: 'glance', isOpen: (s) => s.glance != null, overlay: true, close: (s) => s.closeGlance() },
   { id: 'review', isOpen: onSide((s) => s.reviewDocked), overlay: false, close: (s) => s.closeReview() },
   { id: 'filesFile', isOpen: onSide((s) => s.filesFile != null && s.filesAt !== 'full'), overlay: false, close: (s) => s.closeFilesFile() },
-  { id: 'browser', isOpen: (s) => s.browserFull, overlay: false, close: (s) => s.closeBrowser() },
+  { id: 'browser', isOpen: (s) => s.browserFull || s.browserFloat, overlay: false, close: (s) => s.closeBrowser() },
   { id: 'magnify', isOpen: (s) => s.magnify != null, overlay: true, close: (s) => s.closeMagnify() },
   { id: 'settings', isOpen: (s) => s.settingsOpen, overlay: true, close: (s) => s.closeSettings() },
   { id: 'focusedConv', isOpen: (s) => s.focusedPeerId != null, overlay: true, close: (s) => s.closeFocusedConv() },
@@ -55,11 +56,14 @@ export const SURFACE_LADDER: readonly SurfaceRung[] = [
   { id: 'changesOut', isOpen: (s) => s.reviewFull || s.reviewFloat, overlay: false, close: (s) => s.hideChanges() },
   { id: 'filesOut', isOpen: (s) => s.filesAt != null, overlay: false, close: (s) => s.hideFiles() },
   { id: 'terminalOut', isOpen: (s) => s.termAt === 'float' || s.termAt === 'full', overlay: false, close: (s) => s.closeTerminalTool() },
+  { id: 'terminalBottom', isOpen: (s) => s.termBottom && focusIn('.term-bottom'), overlay: false, close: (s) => s.closeTerminalTool() },
   { id: 'detailsOut', isOpen: (s) => s.detailsAt === 'float' || s.detailsAt === 'full', overlay: false, close: (s) => s.dismissTool('details') },
   { id: 'tasksOut', isOpen: (s) => s.tasksAt === 'float', overlay: false, close: (s) => s.closeTasks() },
   { id: 'smartRunSetup', isOpen: onSide((s) => s.newSmartRunFor != null), overlay: true },
   { id: 'smartRunPopup', isOpen: onSide((s) => s.smartRunPopup != null), overlay: true }
 ]
+
+const focusIn = (sel: string): boolean => document.activeElement?.closest(sel) != null
 
 export function topCmdWSurface(s: State): { id: SurfaceId; close(): void } | null {
   const rung = SURFACE_LADDER.find((r) => r.close && r.isOpen(s))

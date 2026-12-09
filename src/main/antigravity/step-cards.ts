@@ -83,11 +83,15 @@ function otherCard(id: string, tool: ToolRef, text: string): ActionCard {
     case 'invoke_subagent':
       return named(id, 'Agent', arg(tool, 'role') || 'Sub-agent')
     case 'skill_lookup':
-      return named(id, 'Skill', skillNames(tool.args.requested_skill_names))
+    case 'lookup_skill':
+      return named(id, 'Skill', skillNames(skillArg(tool.args)))
     default:
       return { id, kind: 'other', name: tool.name, tool: tool.name, subtitle: text, destructive: false, status: 'running' }
   }
 }
+
+const skillArg = (a: Record<string, unknown>): unknown =>
+  a.requested_skill_names ?? a.skill_names ?? a.names ?? a.skill_name ?? a.skill ?? a.name
 
 function skillNames(v: unknown): string {
   if (Array.isArray(v)) return v.map(String).join(', ')

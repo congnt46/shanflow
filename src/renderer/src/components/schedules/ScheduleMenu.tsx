@@ -38,17 +38,22 @@ export function ScheduleMenu({
       {label}
     </button>
   )
+  const pause = item(view.enabled ? 'Pause' : 'Resume', () => act.setEnabled(view, !view.enabled))
   return (
     <RailMenu pos={pos} onClose={onClose} className="sch-menu" menuRef={ref} alsoInside={[trigger]}>
       <div role="menu" aria-label="Schedule actions">
         {isRepeat(view) ? (
           <>
             {item('Open session', () => act.openRepeat(view))}
+            {!page && pause}
+            {!page && item('Edit…', () => act.edit(view))}
+            <div className="rail-div" />
             {item('Stop', () => act.stop(view), true)}
           </>
         ) : (
           <>
             {!page && item(view.running ? 'Open run' : 'Run now', () => act.runNow(view))}
+            {!page && pause}
             {!page && item('Edit…', () => act.edit(view))}
             {item('Duplicate', () => act.duplicate(view))}
             <div className="rail-div" />

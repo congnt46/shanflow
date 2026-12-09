@@ -14,7 +14,6 @@ import type {
   StartTurnParams
 } from '../ports'
 import { AdoptedThreads } from './adopted-threads'
-import { CatalogWarmup } from './catalog-warmup'
 import { CommandLedger } from './command-ledger'
 import { CommandReaper, psProcessTable } from './command-reaper'
 import { CodexCrossAgents } from './cross-agent'
@@ -34,6 +33,7 @@ import { ThreadAppTools } from './mcp/thread-app-tools'
 import { ThreadConfigLayers } from './mcp/thread-config-layers'
 import { CodexModelCatalog, toSupportedModels } from './models'
 import { RunRegistry } from './run-registry'
+import { SavedCodexModels } from './saved-models'
 import type { ServerNotification } from './server/protocol/ServerNotification'
 import type { Turn } from './server/protocol/v2/Turn'
 import type { RpcConnection } from './server/rpc'
@@ -67,7 +67,10 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   })
   private readonly loaded = new LoadedThreads()
   private readonly feeds: EngineFeeds
-  private readonly catalog = new CodexModelCatalog()
+  private readonly catalog = new CodexModelCatalog((models, visible) => {
+    this.saved.write(models)
+    this.feeds.auth.catalogListed(visible)
+  })
   private readonly ledger = new CommandLedger()
   private readonly registry = new RunRegistry(this.ledger, () => this.feeds.auth.settled())
   private readonly items = new ItemIndex()
@@ -79,11 +82,12 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
   private readonly appTools: ThreadAppTools
   private readonly sideFork: CodexSideFork
   private readonly crossAgents: CodexCrossAgents
-  private readonly warmup: CatalogWarmup
+  private readonly saved: SavedCodexModels
   private readonly phone: EngineRemote
   private isDisposing = false
 
   public constructor(private readonly deps: CodexEngineDeps) {
+    this.saved = new SavedCodexModels(deps.modelsFile)
     this.reaper = new CommandReaper(deps.processTable ?? psProcessTable, deps.signalGroup)
     this.supervisor = new CodexSupervisor({
       resolveLaunch: () => this.launchSpec(),
@@ -104,7 +108,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
       current: () => this.supervisor.current(),
       recycle: () => this.supervisor.recycle((serverPid) => this.reaper.endAll(serverPid)),
       resetCooldown: () => this.supervisor.resetCooldown(),
-      relistCatalog: (handle) => this.warmup.relist(handle),
+      relistCatalog: (handle) => this.catalog.relist(handle.rpc, handle.generation),
       idle: () => this.registry.idle(),
       binarySetting: () => deps.binarySetting?.(),
       loginStamp: () => deps.loginStamp?.(),
@@ -113,7 +117,6 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
     })
     const access = { current: () => supervisor.current(), ensure: () => this.feedServer() }
     this.phone = new EngineRemote({ access, account: this.feeds.account, store: deps.remoteIntent, upkeep: this.upkeep, loaded, router, feeds: this.feeds })
-    this.warmup = new CatalogWarmup({ server: () => this.server(), catalog: this.catalog, auth: this.feeds.auth })
     const catalog = new CodexThreadCatalog((mayStart) => (mayStart ? this.rpc() : this.supervisor.current()?.rpc))
     this.transcripts = new CodexTranscripts(this, deps, deps.turnWork, catalog)
     this.appTools = new ThreadAppTools(deps.appTools)
@@ -155,9 +158,7 @@ export class CodexEngine implements CodexEnginePort, CodexThreadsAccess {
 
   public async modelEntries(): Promise<SupportedModel[]> {
     const cached = this.catalog.cached()
-    if (cached) return toSupportedModels(cached)
-    this.warmup.warm()
-    return []
+    return cached ? toSupportedModels(cached) : this.saved.read()
   }
 
   public dispose(): Promise<void> | undefined {

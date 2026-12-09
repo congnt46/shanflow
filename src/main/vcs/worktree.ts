@@ -5,10 +5,11 @@ import { promisify } from 'util'
 import { homedir } from 'os'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync } from 'fs'
 import { rm } from 'fs/promises'
-import { dirname, join } from 'path'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'path'
 import type { WorktreeFacts } from '@shared/protocol'
 import { logger } from '../platform/logger'
 import { assertGit } from './git-available'
+import { appendExcludeLine } from './git-exclude'
 
 const exec = promisify(execFile)
 const wlog = logger('worktree')
@@ -55,7 +56,16 @@ export async function addWorktree(
   } catch (e) {
     throw new Error(gitSentence(e))
   }
-  return realpathSync(wtPath)
+  const real = realpathSync(wtPath)
+  await excludeFromCheckout(projectPath, dirname(real)).catch((e) => wlog.warn(`worktrees folder not excluded: ${gitSentence(e)}`))
+  return real
+}
+
+async function excludeFromCheckout(projectPath: string, dir: string): Promise<void> {
+  const [top = '', common = ''] = (await git(projectPath, ['rev-parse', '--show-toplevel', '--git-common-dir'])).trim().split('\n')
+  const rel = relative(top, dir)
+  if (!rel || rel.startsWith('..') || isAbsolute(rel)) return
+  appendExcludeLine(join(resolve(projectPath, common), 'info', 'exclude'), `/${rel.split(sep).join('/')}/`)
 }
 
 function gitSentence(e: unknown): string {

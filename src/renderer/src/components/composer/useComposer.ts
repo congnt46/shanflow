@@ -90,8 +90,6 @@ export function useComposer(newSession?: NewSessionCtx) {
   const cbarRef = useRef<HTMLDivElement>(null)
   const activeId = useStore((s) => s.activeId)
   const draftKey = keyFor(activeId)
-  const suggestion = useStore((s) => (s.activeId ? s.suggestions[s.activeId] : undefined))
-  const clearSuggestion = useStore((s) => s.clearSuggestion)
   const setDraft = useStore((s) => s.setDraft)
   const setImageDraft = useStore((s) => s.setImageDraft)
   const setFileDraft = useStore((s) => s.setFileDraft)
@@ -117,7 +115,6 @@ export function useComposer(newSession?: NewSessionCtx) {
     rich.current?.setValue(v)
     sync()
   }
-  const history = usePromptHistory({ getText: () => textRef.current, setText: pushText })
   const {
     attachments,
     files,
@@ -146,6 +143,14 @@ export function useComposer(newSession?: NewSessionCtx) {
     blocksLive.current = next
     setBlocks(next)
   }
+  const history = usePromptHistory({
+    stash: () => ({ segs: rich.current?.snapshot() ?? [], blocks: blocksLive.current }),
+    unstash: (d) => {
+      rich.current?.setDoc(d.segs, d.blocks)
+      sync()
+    },
+    setText: pushText
+  })
 
   useEffect(() => {
     const s = useStore.getState()
@@ -218,8 +223,7 @@ export function useComposer(newSession?: NewSessionCtx) {
 
   function handleInput() {
     landing.current = null
-    const value = sync()
-    dropOrphanedRefs(value)
+    sync()
     const live = termPeek && rich.current?.getValue().terminals?.some((t) => t.terminalId === termPeek.terminalId)
     if (termPeek && !live) setTermPeek(null)
     history.reset()
@@ -228,14 +232,8 @@ export function useComposer(newSession?: NewSessionCtx) {
     updateMenu(rich.current?.textBeforeCaret() ?? '')
   }
 
-  function dropOrphanedRefs(value: string): void {
-    const live = new Set(refIdsIn(value))
-    const kept = blocksLive.current.filter((b) => live.has(b.id))
-    if (kept.length === blocksLive.current.length) return
-    for (const b of blocksLive.current) {
-      if (!kept.includes(b) && b.media?.file) removeFile(b.media.file.id)
-    }
-    applyBlocks(kept)
+  function unstageOrphans(live: ComposerBlock[]): void {
+    for (const b of blocksLive.current) if (!live.includes(b) && b.media?.file) removeFile(b.media.file.id)
   }
 
   function convertTypedMention(): boolean {
@@ -267,13 +265,13 @@ export function useComposer(newSession?: NewSessionCtx) {
     if (!r) return
     const value = r.getValue()
     const typed = value.text
-    if (!typed.trim() && attachments.length === 0 && files.length === 0 && blocks.length === 0 && !pageNotes)
-      return
+    if (!typed.trim() && attachments.length === 0 && files.length === 0 && !pageNotes) return
     if (interceptCommand(typed)) return
-    const { wire, images, files: stagedFiles, held, mention } = buildPayload(value)
+    const live = liveBlocks(typed)
+    const { wire, images, files: stagedFiles, held, mention } = buildPayload(value, live)
     const doc: ComposerDoc = {
       segs: r.snapshot(),
-      blocks,
+      blocks: live,
       images: attachments.map((a) => ({ mediaType: a.mediaType, data: a.data })),
       files
     }
@@ -302,9 +300,15 @@ export function useComposer(newSession?: NewSessionCtx) {
       const force = intent === 'steer'
       sendComposed({ sessionId: activeId!, text: wire, images, force, mention, files: stagedFiles, doc, terminals })
     }
+    unstageOrphans(live)
     clearComposer()
     closeMenu()
     history.reset()
+  }
+
+  function liveBlocks(text: string): ComposerBlock[] {
+    const ids = new Set(refIdsIn(text))
+    return blocksLive.current.filter((b) => ids.has(b.id))
   }
 
   function interceptCommand(typed: string): boolean {
@@ -321,8 +325,8 @@ export function useComposer(newSession?: NewSessionCtx) {
     return !!app
   }
 
-  function buildPayload(value: RichValue): SendPayload {
-    const byId = new Map(blocks.map((b) => [b.id, b]))
+  function buildPayload(value: RichValue, live: ComposerBlock[]): SendPayload {
+    const byId = new Map(live.map((b) => [b.id, b]))
     const inline = refIdsIn(value.text)
       .map((id) => byId.get(id)?.media)
       .filter((m) => !!m)
@@ -360,23 +364,6 @@ export function useComposer(newSession?: NewSessionCtx) {
     }
     applyBlocks([])
     clearAttachments()
-  }
-
-  const ghostVisible =
-    !!suggestion &&
-    !!activeId &&
-    text === '' &&
-    attachments.length === 0 &&
-    files.length === 0 &&
-    blocks.length === 0 &&
-    !imgError &&
-    !menu
-  function acceptSuggestion() {
-    if (!suggestion) return
-    rich.current?.setValue(suggestion)
-    sync()
-    if (activeId) clearSuggestion(activeId)
-    requestAnimationFrame(() => rich.current?.focus())
   }
 
   const row = (): Row => ({ blocks: blocksLive.current, images: attachLive.current, files: fileLive.current })
@@ -475,9 +462,6 @@ export function useComposer(newSession?: NewSessionCtx) {
       setHi,
       selectItem,
       closeMenu,
-      ghostVisible,
-      acceptSuggestion,
-      dismissSuggestion: () => !!activeId && (clearSuggestion(activeId), true),
       history,
       undoRestore,
       sendOrQueue,
@@ -531,8 +515,6 @@ export function useComposer(newSession?: NewSessionCtx) {
     newProjectId,
     localRunning,
     placeholder,
-    suggestion,
-    ghostVisible,
     pillMenu,
     setPillMenu,
     picker: { menu, hi, setHi, selectItem, refreshing },

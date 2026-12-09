@@ -78,8 +78,6 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
     newProjectId,
     localRunning,
     placeholder,
-    suggestion,
-    ghostVisible,
     pillMenu,
     setPillMenu,
     picker,
@@ -155,15 +153,9 @@ export function ComposerView({ cx }: { cx: ComposerVM }): React.JSX.Element {
               </div>
             )}
             {marks > 0 && activeId && <PageNotesChip sessionId={activeId} />}
-            {ghostVisible && (
-              <div className="cghost" aria-hidden="true">
-                <span className="cghost-text">{suggestion}</span>
-                <span className="cghost-key">Tab</span>
-              </div>
-            )}
             <RichInput
               ref={rich}
-              placeholder={ghostVisible ? '' : placeholder}
+              placeholder={placeholder}
               ariaExpanded={!!picker.menu}
               ariaControls={listed ? 'composer-menu' : undefined}
               ariaActiveDescendant={listed ? `mention-opt-${picker.hi}` : undefined}

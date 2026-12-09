@@ -42,6 +42,7 @@ export function EngineTiles() {
   useClaudeAccount(true)
   const setNewSessionEngine = useStore((s) => s.setNewSessionEngine)
   const openSignIn = useStore((s) => s.openSignIn)
+  const loadEngineAuth = useStore((s) => s.loadEngineAuth)
   const [adding, setAdding] = useState<AgentEngine | null>(null)
   useEffect(() => {
     if (!adding || !shown.includes(adding)) return
@@ -54,6 +55,7 @@ export function EngineTiles() {
     if (next === engine) return
     log('engine', { value: next })
     setNewSessionEngine(next)
+    if (isExternalEngine(next)) void loadEngineAuth(undefined, next)
   }
   const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
     const step = STEP[e.key]

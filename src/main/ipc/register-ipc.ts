@@ -15,6 +15,8 @@ type SenderAware =
   | 'toolWindowReady'
   | 'browserShown'
   | 'popupAppMenu'
+  | 'watchViewerFile'
+  | 'unwatchViewerFile'
 const SENDER_AWARE: Partial<Record<CommandName, number>> = {
   enterTimeMachine: 1,
   leaveTimeMachine: 1,
@@ -22,7 +24,9 @@ const SENDER_AWARE: Partial<Record<CommandName, number>> = {
   pressToolWindow: 2,
   toolWindowReady: 0,
   browserShown: 1,
-  popupAppMenu: 1
+  popupAppMenu: 1,
+  watchViewerFile: 1,
+  unwatchViewerFile: 1
 } satisfies { [K in SenderAware]: Parameters<Api[K]>['length'] }
 
 export interface SenderPolicy {

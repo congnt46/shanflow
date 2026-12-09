@@ -15,13 +15,12 @@ export interface SearchSlice {
   archivedSessions: Session[]
   searchQuery: string
   searchProjectIds: string[]
-  searchSessionId: string | null
   searchArrange: SearchArrange
   pendingOpenAt: { sessionId: string; anchor: number; ordinal: number; query: string } | null
 
   openSearch(): void
   setSearchQuery(q: string): void
-  setSearchScope(projectIds: string[], sessionId: string | null): void
+  setSearchScope(projectIds: string[]): void
   setSearchArrange(a: SearchArrange): void
   openSearchHit(sessionId: string): Promise<void>
   openAtPassage(sessionId: string, anchor: number, ordinal: number): Promise<void>
@@ -32,7 +31,6 @@ export const createSearchSlice: Slice<SearchSlice> = (set, get) => ({
   archivedSessions: [],
   searchQuery: '',
   searchProjectIds: [],
-  searchSessionId: null,
   searchArrange: { sort: 'date', group: 'none' },
   pendingOpenAt: null,
 
@@ -45,8 +43,7 @@ export const createSearchSlice: Slice<SearchSlice> = (set, get) => ({
   },
 
   setSearchQuery: (searchQuery) => set({ searchQuery }),
-  setSearchScope: (searchProjectIds, searchSessionId) =>
-    set({ searchProjectIds, searchSessionId }),
+  setSearchScope: (searchProjectIds) => set({ searchProjectIds }),
   setSearchArrange: (searchArrange) => set({ searchArrange }),
 
   async openSearchHit(sessionId) {

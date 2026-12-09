@@ -12,12 +12,27 @@ export interface EngineLimitsSlice {
   loadEngineLimits(engine: ExternalEngine): Promise<void>
 }
 
+type Saved = EngineLimitsSlice['engineLimits']
+
+const KEY = 'engineLimits'
+
+function readSaved(): Saved {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
+    return v && typeof v === 'object' ? (v as Saved) : {}
+  } catch {
+    return {}
+  }
+}
+
 const storeLimits = (set: StoreSet, engine: ExternalEngine, limits: EngineLimits | null | undefined): void => {
-  if (limits !== undefined) set((s) => ({ engineLimits: { ...s.engineLimits, [engine]: limits } }))
+  if (limits === undefined) return
+  set((s) => ({ engineLimits: { ...s.engineLimits, [engine]: limits } }))
+  localStorage.setItem(KEY, JSON.stringify({ ...readSaved(), [engine]: limits }))
 }
 
 export const createEngineLimitsSlice: Slice<EngineLimitsSlice> = (set) => ({
-  engineLimits: {},
+  engineLimits: readSaved(),
 
   loadEngineLimits: async (engine) => {
     try {

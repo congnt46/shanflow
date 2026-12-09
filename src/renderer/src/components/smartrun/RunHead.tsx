@@ -3,7 +3,7 @@ import type { SmartRunView } from '@shared/protocol'
 import { Facts } from '../lib/FactDot'
 import { stateWord } from './meta'
 import { runDisabledReason, runVerb } from './runMeta'
-import { OpenMark, PENDING_WORD, type RunPending } from './SmartRunRowView'
+import { AddrHost, OpenMark, PENDING_WORD, type RunPending } from './SmartRunRowView'
 import { HEAD_MARK, HeadButton } from '../dock/terminal/ItemHead'
 
 export function RunHeadState({
@@ -24,7 +24,7 @@ export function RunHeadState({
   if (word.address)
     return (
       <button className={`${tone} addr`} data-tip={`Open ${word.address.host}`} onClick={() => onOpenAddress(word.address!.url)}>
-        {word.address.host}
+        <AddrHost host={word.address.host} />
         <OpenMark />
       </button>
     )

@@ -31,7 +31,7 @@ function SkillGroup({ label, list }: { label: string; list: SkillInfo[] }) {
 }
 
 export function AppSkillsPanel({ project, active }: { project: Project | undefined; active: boolean }) {
-  const engines = useStore(useShallow((s) => offeredExternal(s).filter((e) => capsOf(e).lists === 'engine')))
+  const engines = useStore(useShallow((s) => offeredExternal(s).filter((e) => capsOf(e).skills === 'engine')))
   const showEngines = engines.length > 0
   const openSettings = useStore((s) => s.openSettings)
   const [user, setUser] = useState<SkillInfo[] | null>(null)

@@ -143,15 +143,28 @@ export function turnPlanIndex(items: ThreadItem[]): number {
 
 type PlanItem = Extract<ThreadItem, { role: 'plan' }>
 
-export function latestPlanItem(items: ThreadItem[]): PlanItem | undefined {
+export function latestPlanItem(items: ThreadItem[], waiting = false): PlanItem | undefined {
   let carried = false
   for (let i = items.length - 1; i >= 0; i--) {
     const it = items[i]!
     if (it.role === 'notice' && it.notice.kind === 'stopped') return undefined
-    if (it.role === 'plan') return carried && it.steps.every((p) => p.status === 'done') ? undefined : it
+    if (it.role === 'plan') return carried && !(waiting && it.steps.some((p) => p.status !== 'done')) ? undefined : it
     carried ||= opensPlanTurn(it)
   }
   return undefined
+}
+
+const ticked = (p: PlanStep): PlanStep => (p.status === 'in-progress' ? { ...p, status: 'done' } : p)
+
+export function endPlans(items: ThreadItem[], running: boolean): ThreadItem[] {
+  const last = running ? items.findLastIndex((it) => it.role === 'plan') : -1
+  let out: ThreadItem[] | undefined
+  items.forEach((it, i) => {
+    if (it.role !== 'plan' || i === last || !it.steps.some((p) => p.status === 'in-progress')) return
+    out ??= [...items]
+    out[i] = { ...it, steps: it.steps.map(ticked) }
+  })
+  return out ?? items
 }
 
 export const latestPlan = (items: ThreadItem[]): PlanStep[] | undefined => latestPlanItem(items)?.steps

@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { isTurnChromeTool } from '@shared/tool-kind'
 import { isInterruptNotice, pruneDeadBranches } from '../transcript'
 import { frameBytes, importerTurns, tokensOf, type ImporterTurn } from './carry-estimate'
-import type { TranscriptFrame } from './transcript-frame'
+import type { FrameContentBlock, TranscriptFrame } from './transcript-frame'
 
 export { importerTokens } from './carry-estimate'
 
@@ -19,7 +20,7 @@ const COMMAND_ECHO = /^\s*<(?:local-)?command-/
 export function cleanCarry(raw: string, deadRoots: string[], budget = CARRY_BUDGET_TOKENS): CleanedCarry {
   const lineOf = parsedLines(raw)
   const live = pruneDeadBranches(firstSightings([...lineOf.keys()]), deadRoots)
-  const frames = fromLastCompaction(live).filter((f) => !isNoise(f))
+  const frames = withoutTurnChrome(fromLastCompaction(live).filter((f) => !isNoise(f)))
   const turns = importerTurns(frames)
   const first = turns[0]?.summary ? 1 : 0
   const omitted = overBudget(turns, first, budget)
@@ -68,6 +69,18 @@ function isNoise(f: TranscriptFrame): boolean {
   if (f.type !== 'user') return false
   const text = userText(f)
   return COMMAND_ECHO.test(text) || isInterruptNotice(text)
+}
+
+function withoutTurnChrome(frames: TranscriptFrame[]): TranscriptFrame[] {
+  const chrome = new Set<string>()
+  const isChrome = (b: FrameContentBlock): boolean => {
+    if (b.type === 'tool_use' && isTurnChromeTool(b.name) && b.id) chrome.add(b.id)
+    return b.type === 'tool_use' ? isTurnChromeTool(b.name) : b.type === 'tool_result' && chrome.has(b.tool_use_id ?? '')
+  }
+  return frames.filter((f) => {
+    const content = f.message?.content
+    return !Array.isArray(content) || !content.length || !content.every(isChrome)
+  })
 }
 
 function overBudget(turns: ImporterTurn[], first: number, budget: number): number {

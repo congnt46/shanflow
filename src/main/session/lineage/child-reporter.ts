@@ -14,7 +14,7 @@ import type { Ports } from '../../ports'
 import type { RunStatusReader } from '../run-status'
 import { outcomeWord } from '../../transcript'
 import { logger } from '../../platform/logger'
-import { capGist, reportFindings, reportGist, startedByUser } from './report-gist'
+import { capGist, reportFindings, reportGist, reportsTo, startedByUser } from './report-gist'
 import type { TurnEnds, TurnFacts } from '../turn/turn-ends'
 import type { TurnOutcomeTracker } from './turn-outcome-tracker'
 
@@ -53,6 +53,14 @@ export class ChildReporter {
 
   public onStatus(childId: string, status: SessionStatus): void {
     if (this.held.has(childId) && SETTLED.has(status)) queueMicrotask(() => this.recheck(childId))
+  }
+
+  public onParkedReply(childId: string): void {
+    if (this.held.has(childId)) return queueMicrotask(() => this.recheck(childId))
+    if (!this.parentOf(childId)) return
+    const snapshot = { endedAt: Date.now(), facts: this.deps.ends.take(childId) }
+    if (this.waits(childId)) this.held.set(childId, snapshot)
+    else this.report(childId, snapshot)
   }
 
   public onWarmth(): void {
@@ -108,7 +116,8 @@ export class ChildReporter {
       engine: sessionEngine(child),
       outcome,
       gist,
-      ...(findings.length && { findings })
+      ...(findings.length && { findings }),
+      ...(this.deps.ports.nestRecords && { report: reportsTo(this.deps.ports.nestRecords.list(child.id), parent.id).length + 1 })
     }
     this.record(child, parent, row, snapshot.endedAt)
     this.deps.deliver(parent.id, row, byUser)

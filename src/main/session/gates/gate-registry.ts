@@ -174,10 +174,15 @@ export class GateRegistry {
     return res
   }
 
-  async askQuestion(sessionId: string, input: Record<string, unknown>, toolUseId: string): Promise<string | null> {
+  async askQuestion(
+    sessionId: string,
+    input: Record<string, unknown>,
+    toolUseId: string,
+    signal?: AbortSignal
+  ): Promise<string | null> {
     const questions = parseQuestions(input)
     if (this.answeredUnattended(sessionId, questions)) return QUESTION_UNATTENDED_ANSWER
-    const reply = await this.questions.ask(sessionId, questions, toolUseId)
+    const reply = await this.questions.ask(sessionId, questions, toolUseId, signal)
     this.recordAnswered(sessionId, answeredEntry(questions, toolUseId, reply))
     if (reply === QUESTION_HELD) return QUESTION_HANDOFF_NOTE
     const answers = answersOf(reply)

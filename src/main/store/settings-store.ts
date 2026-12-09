@@ -18,6 +18,7 @@ type RawSettings = Partial<AppSettings> & {
   suggestModel?: ModelId
   expandThinking?: boolean
   viewerFontScale?: number
+  promptSuggest?: boolean
 }
 
 function migrateLegacyKeys(raw: RawSettings, merged: AppSettings): void {
@@ -125,7 +126,7 @@ export class SettingsStore {
   }
 
   getSettings(): AppSettings {
-    const { viewerFontScale: _retired, ...raw } = this.data.settings as RawSettings
+    const { viewerFontScale: _retired, promptSuggest: _gone, ...raw } = this.data.settings as RawSettings
     const merged = { ...DEFAULT_SETTINGS, ...raw }
     migrateLegacyKeys(raw, merged)
     validateEnums(merged)

@@ -17,7 +17,6 @@ import { ScheduleJsonStore } from './store/schedule-store'
 import { importLegacyChats } from './store/chat-legacy-import'
 import { createStagingService } from './attachments/staging'
 import {
-  suggestNextPrompt,
   testMcpServer,
   probeMcpServers,
   forkAgentSession,
@@ -169,7 +168,6 @@ export function defaultPorts(resolveEnv: () => Promise<NodeJS.ProcessEnv>): AppP
     remoteBridge: makeBridgeAdapter(),
     agent: {
       ...engines.turns,
-      suggestPrompt: suggestNextPrompt,
       draftCommitMessage,
       draftPr,
       generateGloss,

@@ -1,16 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { ScheduleView, ScheduleWhen, SessionStatus } from '@shared/protocol'
 import { describeWhen, presetCron } from '@shared/schedule-time'
 import { useStore } from '../../store'
 import { shownStatuses } from '../../store/session-status'
-import { liveRunSession } from '../../store/schedule-selectors'
+import { liveRunSession, runRowSessionIds } from '../../store/schedule-selectors'
 import { trace } from '../lib/trace'
 import { DeleteSheet } from './DeleteSheet'
 import { PlusMark } from './marks'
 import { ScheduleRow } from './ScheduleRow'
 import { TaskPage } from './TaskPage'
-import { scheduleName, useClock } from './schedule-actions'
+import { isRepeat, scheduleName, useClock } from './schedule-actions'
 
 const log = trace('schedules')
 
@@ -55,15 +55,18 @@ function Empty() {
 
 function ScheduleList({ onDelete }: { onDelete: (view: ScheduleView) => void }) {
   const schedules = useStore((s) => s.schedules)
+  const sessions = useStore((s) => s.sessions)
   const statuses = useStore(shownStatuses)
   const openScheduleForm = useStore((s) => s.openScheduleForm)
   const now = useClock()
-  const active = schedules.filter((t) => t.enabled).sort(activeOrder(statuses))
+  const runSids = useMemo(() => runRowSessionIds(schedules, sessions).shown, [schedules, sessions])
+  const active = schedules.filter((t) => t.enabled && !isRepeat(t)).sort(activeOrder(statuses))
+  const repeats = schedules.filter((t) => t.enabled && isRepeat(t)).sort(activeOrder(statuses))
   const paused = schedules.filter((t) => !t.enabled)
   const rows = (list: ScheduleView[]) => (
     <div className="sch-list">
       {list.map((t) => (
-        <ScheduleRow key={t.id} view={t} now={now} onDelete={onDelete} />
+        <ScheduleRow key={t.id} view={t} now={now} runSid={runSids.get(t.id)} onDelete={onDelete} />
       ))}
     </div>
   )
@@ -85,6 +88,12 @@ function ScheduleList({ onDelete }: { onDelete: (view: ScheduleView) => void }) 
       </div>
       {schedules.length === 0 && <Empty />}
       {active.length > 0 && <div className="sch-top">{rows(active)}</div>}
+      {repeats.length > 0 && (
+        <>
+          <div className="sch-sec">In a session</div>
+          {rows(repeats)}
+        </>
+      )}
       {paused.length > 0 && (
         <>
           <div className="sch-sec">Paused</div>

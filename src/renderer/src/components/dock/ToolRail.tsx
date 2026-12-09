@@ -91,11 +91,16 @@ function RailTile({ item: { id, glyph, badge, inbox, attn, flash }, active, held
         activateRail(s, id)
       }}
     >
-      {glyph}
+      {}
+      <span className="prail-g">
+        {glyph}
+        {(counted || attn) && (
+          <span className={`prail-badge${inbox ? ' inbox' : ''}${attn ? ' attn' : ''}${counted ? '' : ' dot'}`}>
+            {counted ? (badge > 99 ? '99+' : badge) : ''}
+          </span>
+        )}
+      </span>
       <span className="prail-lbl">{RAIL_LABEL[id]}</span>
-      {(counted || attn) && (
-        <span className={`prail-badge${inbox ? ' inbox' : ''}${attn ? ' attn' : ''}`}>{counted ? badge : '✗'}</span>
-      )}
       {attn && <i className="prail-edge-dot" aria-hidden="true" />}
       {held && (
         <span className="rwin" aria-hidden="true">
@@ -136,9 +141,9 @@ export function ToolRail({ reviewDocked, changesOut, filesOut }: { reviewDocked:
   const panelFacet = useStore((s) => s.panelFacet)
   const view = useStore((s) => s.view)
   const dockCollapsed = useStore((s) => s.dockCollapsed)
-  const browserFull = useStore((s) => s.browserFull)
+  const browserFull = useStore((s) => s.browserFull || s.browserFloat)
   const detailsAway = useStore((s) => s.detailsAt != null)
-  const termOut = useStore((s) => s.termAt != null)
+  const termOut = useStore((s) => s.termAt != null || s.termBottom)
   const folded = useStore((s) => s.railFolded)
   const peek = useStillHold(view === 'session' ? accelHoldKey() : null, PEEK)
   const guide = useRailGuide()

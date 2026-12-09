@@ -23,12 +23,16 @@ import { locateAgy, type AgyLocation } from './acp/locate'
 import { agySetupCommand, type SetupInput } from './acp/setup-command'
 import { toSupportedModels } from './acp/models'
 import { AcpPalette } from './acp/palette'
+import { AgyPlugins } from './acp/plugins'
 import { acpEnv, spawnAgy, type SpawnAgy } from './acp/process'
 import { AcpRecordStore } from './acp/record'
+import { AcpRemote } from './acp/remote'
 import { AcpRun, type AcpRunDeps } from './acp/run'
+import { openRequestOf } from './acp/run-open'
 import { AcpSessions } from './acp/sessions'
 import { typeSignOut } from './acp/sign-out'
 import { AcpTranscripts } from './acp/transcripts'
+import type { SessionUpdate } from './acp/wire/types'
 import { AgyUsage } from './acp/usage'
 
 const log = logger('antigravity/engine')
@@ -37,8 +41,10 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   public readonly engine = 'antigravity' as const
   public readonly transcripts: AcpTranscripts
   public readonly records: TurnRecords
-  public readonly palette = new AcpPalette()
+  public readonly palette: AcpPalette
+  public readonly plugins: AgyPlugins
   public readonly limitFeed: AgyUsage
+  public readonly sessionRemote: AcpRemote
   private readonly signIn: AcpAuth
   private readonly appTools: AgyAppTools
   private readonly ledgers: PromptLedgers
@@ -53,6 +59,8 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   private readonly probeDir: string
 
   public constructor(private readonly deps: AntigravityEngineDeps) {
+    this.plugins = new AgyPlugins({ spawn: (argv, cwd) => this.spawn(argv, acpEnv(deps.env), cwd) })
+    this.palette = new AcpPalette((cwd, quick) => this.plugins.skills(cwd, quick))
     const over = deps.overrides ?? {}
     const profile = over.profile ?? AGY_PROFILE_DEFAULTS
     const dir = join(deps.userData, 'antigravity')
@@ -76,7 +84,12 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
       catalogFile: join(dir, 'acp-models.json'),
       ...over.auth
     })
-    this.sessions = new AcpSessions({ spawn: (argv, env, cwd) => this.spawn(argv, env, cwd), env: deps.env, table, clientInfo, profile, record, cache, observe: (id, u) => this.palette.observe(id, u), ...over.sessions })
+    const observe = (id: string, u: SessionUpdate): void => {
+      this.sessionRemote.heard(id, u)
+      this.palette.observe(id, u)
+    }
+    const closed = (id: string): void => this.sessionRemote.closed(id)
+    this.sessions = new AcpSessions({ spawn: (argv, env, cwd) => this.spawn(argv, env, cwd), env: deps.env, table, clientInfo, profile, record, cache, observe, closed, ...over.sessions })
     this.runDeps = {
       sessions: this.sessions,
       ledgers: this.ledgers,
@@ -92,8 +105,10 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
       signedOut: () => this.signIn.signedOut(),
       live: (run, on) => void (on ? this.runs.add(run) : this.runs.delete(run)),
       side: (update, host) => this.palette.push(update, host),
+      remoteReady: (sessionId) => this.sessionRemote.ready(sessionId),
       ...over.run
     }
+    this.sessionRemote = new AcpRemote({ sessions: this.sessions, profile, liveRun: (id) => [...this.runs].find((r) => r.params.sessionId === id), openRequest: (facts) => openRequestOf(this.runDeps, facts, facts.permissionMode), ...over.remote })
     const shared = { cache, record, ledgers: this.ledgers, records: this.records, saveDir }
     this.transcripts = new AcpTranscripts({ ...shared, answeredQuestions: deps.answeredQuestions, running: (cid) => this.running(cid), handoffs: () => this.handoffs })
     this.handoffs = new AcpHandoffs({ ...shared, history: async (id) => (await this.transcripts.getHistory(id)).items })
@@ -163,6 +178,7 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   }
 
   public dropSession(sessionId: string): void {
+    this.sessionRemote.forget(sessionId)
     this.palette.forget(sessionId)
     this.lastTurn.delete(sessionId)
     this.spentBySession.delete(sessionId)
@@ -171,6 +187,7 @@ export class AntigravityEngine implements ExternalEnginePort, CrossAgentRunner {
   }
 
   public dispose(): Promise<void> | undefined {
+    this.sessionRemote.dispose()
     const probe = this.signIn.dispose()
     const busy = this.sessions.active || this.runs.size > 0 || this.asides.active || this.crossAgents.active
     for (const run of [...this.runs]) run.kill()

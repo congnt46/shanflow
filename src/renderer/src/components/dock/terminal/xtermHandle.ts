@@ -9,6 +9,7 @@ import { macTerminalKey, windowsTerminalKey } from './terminalKeys'
 import { appTakes } from './shellKeys'
 import { createTermSearch, type TermSearch } from './termSearch'
 import { linkHandler, urlLinkProvider } from './termLinks'
+import { cssVar, termMinContrast, termTheme } from './termTheme'
 
 const log = trace('terminal')
 
@@ -36,11 +37,6 @@ function loadWebgl(term: Terminal): void {
   }
 }
 
-function cssVar(name: string, fallback: string): string {
-  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-  return v || fallback
-}
-
 const fontPx = (): number => Math.round(codeFontPx() * docZoom())
 
 export const createPlainXterm: TerminalFactory = () => createXterm({ webgl: false, transparent: true })
@@ -54,22 +50,41 @@ export function createXterm({ webgl = true, transparent = false }: { webgl?: boo
     cursorBlink: true,
     allowProposedApi: true,
     linkHandler,
-    theme: {
-      background: transparent ? 'rgba(0, 0, 0, 0)' : cssVar('--term-bg', '#2b2925'),
-      foreground: cssVar('--term-text', '#e8e3d8'),
-      cursor: cssVar('--term-text', '#e8e3d8'),
-      selectionBackground: cssVar('--selection', 'rgba(79, 160, 220, 0.35)'),
-      blue: '#6E9BD8',
-      brightBlue: '#9DBDEC'
-    }
+    theme: termTheme(transparent),
+    minimumContrastRatio: transparent ? 1 : termMinContrast()
   })
   const fit = new FitAddon()
   term.loadAddon(fit)
   term.registerLinkProvider(urlLinkProvider(term))
-  const search = createTermSearch(term, { accent: cssVar('--term-accent', '#d9a441'), bg: cssVar('--term-bg', '#2b2925') })
+  const search = createTermSearch(term)
   const ownKey = platform() === 'mac' ? macTerminalKey : windowsTerminalKey
   term.attachCustomKeyEventHandler((e) => !appTakes(e) && ownKey(e, term))
   let disposed = false
+  let following = true
+  const atEnd = (): boolean => term.buffer.active.viewportY >= term.buffer.active.baseY
+  let settling = false
+  term.onScroll(() => {
+    if (!settling && term.element?.isConnected) following = atEnd()
+  })
+  const stickToEnd = (): void => {
+    if (settling) return
+    settling = true
+    const once = term.onRender(() => {
+      once.dispose()
+      requestAnimationFrame(() => {
+        if (!disposed) {
+          term.scrollLines(-1)
+          term.scrollToBottom()
+        }
+        settling = false
+      })
+    })
+  }
+  const retheme = new MutationObserver(() => {
+    term.options.theme = termTheme(false)
+    term.options.minimumContrastRatio = termMinContrast()
+  })
+  if (!transparent) retheme.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
   return {
     search,
     mount(el) {
@@ -90,8 +105,10 @@ export function createXterm({ webgl = true, transparent = false }: { webgl?: boo
     getSelection: () => term.getSelection(),
     fit: (grid) => {
       if (term.options.fontSize !== fontPx()) term.options.fontSize = fontPx()
+      const follow = following
       if (grid) term.resize(grid.cols, grid.rows)
       else fit.fit()
+      if (follow) stickToEnd()
       log('xterm.fit', { cols: term.cols, rows: term.rows })
       return { cols: term.cols, rows: term.rows }
     },
@@ -99,6 +116,7 @@ export function createXterm({ webgl = true, transparent = false }: { webgl?: boo
     dispose: () => {
       if (disposed) return
       disposed = true
+      retheme.disconnect()
       log('xterm.dispose')
       term.dispose()
     }

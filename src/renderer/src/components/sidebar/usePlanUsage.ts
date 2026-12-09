@@ -8,35 +8,11 @@ export function usePlanUsage(open: boolean): PlanUsage | undefined {
   const setPlanUsage = useStore((s) => s.setPlanUsage)
 
   useEffect(() => {
-    let cancelled = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    let attempt = 0
-    const MAX_WARMUP_TRIES = 8
-    const REFRESH_MS = 20_000
-    const backoff = (): void => {
-      if (attempt++ < MAX_WARMUP_TRIES)
-        timer = setTimeout(poll, Math.min(4000, 500 * 2 ** attempt))
-    }
-    const poll = (): void => {
-      window.api
-        .getPlanUsage()
-        .then((p) => {
-          if (cancelled) return
-          if (p) {
-            setPlanUsage(p)
-            attempt = 0
-            timer = setTimeout(poll, REFRESH_MS)
-          } else backoff()
-        })
-        .catch(() => {
-          if (!cancelled) backoff()
-        })
-    }
-    poll()
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
+    if (useStore.getState().planUsage) return
+    window.api
+      .getSavedPlanUsage()
+      .then((p) => p && !useStore.getState().planUsage && setPlanUsage(p))
+      .catch(() => {})
   }, [setPlanUsage])
 
   useEffect(() => {

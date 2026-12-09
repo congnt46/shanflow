@@ -2,17 +2,18 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AgentEngine, RunWhy, ScheduleView } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
-import { formatClock } from '@shared/schedule-time'
+import { formatClock, UNATTENDED_WAIT_MS } from '@shared/schedule-time'
 import { useStore } from '../../store'
 import { ENGINE_MARK } from '../icons'
 import { Switch } from '../settings/controls'
 import { isComposing } from '../lib/keyboard'
 import { pressed } from '../../toolwindows/toolKeys'
-import { keyTip } from '../lib/chords'
 import { modelShortLabel } from '../lib/model-label'
 import { modesFor } from '../composer/mode-options'
 import type { MenuPos } from '../sidebar/RailMenu'
-import { BackMark, KebabMark } from './marks'
+import { KebabMark, RunGlyphMark } from './marks'
+import { FixLink } from './FixLink'
+import type { RunFix, RunGlyph } from './run-outcome'
 import { RunsTable } from './RunsTable'
 import { ScheduleMenu, menuUnder } from './ScheduleMenu'
 import { focusLost, focusRowOnMount } from './focus'
@@ -69,17 +70,53 @@ function Facts({ task, now }: { task: ScheduleView; now: number }) {
 }
 
 function heldWords(held: RunWhy | undefined): string | undefined {
-  if (held?.kind === 'signed-out') return `waits for ${ENGINE_NAME[held.engine]} sign-in`
   if (held?.kind !== 'usage-limit') return undefined
   return held.resetsAt ? `waits for the reset at ${formatClock(held.resetsAt)}` : 'waits for the usage reset'
 }
 
-function NextLine({ task, now }: { task: ScheduleView; now: number }) {
-  if (task.nextFireAt === null) return null
+interface NowState {
+  glyph: RunGlyph
+  text: string
+  need?: boolean
+  fix?: RunFix
+  title?: string | undefined
+}
+
+function nowState(task: ScheduleView, facts: ReturnType<typeof useRunFacts>): NowState | null {
+  const run = task.running ? task.runs.find((r) => r.outcome === 'running') : undefined
+  const waits = facts.status === 'awaiting-permission' || facts.status === 'awaiting-input'
+  if (run && waits) {
+    const since = facts.needAt === undefined ? '' : ` since ${formatClock(facts.needAt - UNATTENDED_WAIT_MS)}`
+    return { glyph: facts.status === 'awaiting-permission' ? 'perm' : 'ask', text: `Needs you${since}`, need: true, title: facts.needTitle }
+  }
+  if (run) return { glyph: 'run', text: `Running since ${formatClock(run.firedAt)}` }
+  if (task.held?.kind === 'signed-out') return { glyph: 'x', text: 'Signed out', fix: 'sign-in', title: `${ENGINE_NAME[task.held.engine]} is signed out` }
+  return null
+}
+
+function NowLine({ task, now, facts }: { task: ScheduleView; now: number; facts: ReturnType<typeof useRunFacts> }) {
+  const state = nowState(task, facts)
   const held = heldWords(task.held)
+  const next = task.nextFireAt === null ? undefined : `${state ? 'next' : 'Next'} run ${nextRunWords(task.nextFireAt, now)}`
+  if (!state && !next) return null
   return (
-    <div className="tk-next" data-tip={held ? 'Runs wait until then' : undefined}>
-      Next run {nextRunWords(task.nextFireAt, now)}
+    <div className="tk-next">
+      {state && (
+        <span className={`now${state.need ? ' need' : ''}`} data-tip={state.title}>
+          <RunGlyphMark glyph={state.glyph} />
+          <span>
+            {state.text}
+            {state.fix && (
+              <>
+                <FactDot />
+                <FixLink fix={state.fix} view={task} />
+              </>
+            )}
+          </span>
+        </span>
+      )}
+      {state && next && <FactDot />}
+      {next && <span data-tip={held ? 'Runs wait until then' : undefined}>{next}</span>}
       {held && (
         <>
           <FactDot />
@@ -98,9 +135,9 @@ export function TaskPage({ task, onDelete }: { task: ScheduleView; onDelete: (vi
   const now = useClock()
   const [menu, setMenu] = useState<MenuPos | null>(null)
   const more = useRef<HTMLButtonElement>(null)
-  const backButton = useRef<HTMLButtonElement>(null)
+  const page = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
-    if (focusLost()) backButton.current?.focus()
+    if (focusLost()) page.current?.focus()
   }, [task.id])
   const back = (): void => {
     focusRowOnMount(task.id)
@@ -110,12 +147,10 @@ export function TaskPage({ task, onDelete }: { task: ScheduleView; onDelete: (vi
   const name = scheduleName(task)
   return (
     <>
-      <button ref={backButton} type="button" className="tk-back" onClick={back} data-tip="Back" {...keyTip('browserBack')}>
-        <BackMark />
-        Scheduled
-      </button>
       <div className="tk-head">
-        <h1 data-tip={name}>{name}</h1>
+        <h1 ref={page} tabIndex={-1} data-tip={name}>
+          {name}
+        </h1>
         <span className="sp" />
         <span className="on-lbl">
           {task.enabled ? 'On' : 'Paused'}
@@ -143,7 +178,7 @@ export function TaskPage({ task, onDelete }: { task: ScheduleView; onDelete: (vi
         </button>
       </div>
       <Facts task={task} now={now} />
-      <NextLine task={task} now={now} />
+      <NowLine task={task} now={now} facts={facts} />
       <div className="tk-lbl">Prompt</div>
       <div className="tk-prompt">{task.prompt}</div>
       {task.runs.length > 0 && (

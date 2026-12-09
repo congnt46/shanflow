@@ -7,7 +7,6 @@ export interface RunPhase {
   awaitingCompact?: true
   clearingContext?: true
   recompacted?: true
-  suggestOnIdle?: true
   turnDone?: true
   retrying?: { attempt: number; max: number }
   apiWait?: { since: number }

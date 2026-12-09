@@ -1,13 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useStore } from '../../store'
-import { latestPlanItem } from '../../store/thread-reconcile'
 import { SeatToggle } from '../thread/gates/QuestionPrompt'
 import { PlanMark, PlanRows, planCount } from './PlanRows'
-import { planLineUp } from '../thread/turn/band-derive'
+import { planLineUp, shownPlanItem } from '../thread/turn/band-derive'
 
 export function PlanCard({ sessionId, draining }: { sessionId: string; draining?: boolean | undefined }) {
   const live = useStore((s) => planLineUp(s, sessionId))
-  const plan = useStore((s) => latestPlanItem(s.threads[sessionId] ?? []))
+  const plan = useStore((s) => shownPlanItem(s, sessionId))
   const shutFor = useStore((s) => s.planShut[sessionId])
   if (!plan || plan.steps.length === 0 || (!live && !draining)) return null
   const shut = shutFor === plan.id

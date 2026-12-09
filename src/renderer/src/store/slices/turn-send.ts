@@ -114,7 +114,6 @@ function show(set: StoreSet, get: StoreGet, d: Draft): Shown {
 
 function showBubble(set: StoreSet, get: StoreGet, { itemId, payload: p }: Draft, steer: boolean): Shown {
   const id = p.sessionId
-  get().clearSuggestion(id)
   clearDonePlan(get, id)
   appendItem(set, id, userBubble(itemId, p, steer))
   set((s) => ({ ...requestSnap(s, id), ...(steer ? {} : requestRise(s, id, itemId)) }))

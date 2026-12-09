@@ -6,32 +6,24 @@ import { effectiveStatus } from '../lib/presence'
 
 const NEEDS_YOU = new Set<SessionStatus>(['awaiting-permission', 'awaiting-input', 'stopped', 'error'])
 
-type CountInput = Pick<State, 'sessions' | 'statuses' | 'tasks' | 'inbox'>
-type CountState = Pick<State, 'sessions' | 'statuses' | 'presenceLit' | 'runMeta' | 'runPhase' | 'tasks' | 'inbox'>
-type Counts = { needsYou: number; inbox: number }
+type CountInput = Pick<State, 'sessions' | 'statuses' | 'tasks'>
+type CountState = Pick<State, 'sessions' | 'statuses' | 'presenceLit' | 'runMeta' | 'runPhase' | 'tasks'>
 
-const ZERO: Counts = { needsYou: 0, inbox: 0 }
-let last: { input: CountInput; byProject: Map<ProjectId, Counts> } | undefined
+let last: { input: CountInput; byProject: Map<ProjectId, number> } | undefined
 
 const sameInput = (a: CountInput, b: CountInput): boolean =>
-  a.sessions === b.sessions && a.statuses === b.statuses && a.tasks === b.tasks && a.inbox === b.inbox
+  a.sessions === b.sessions && a.statuses === b.statuses && a.tasks === b.tasks
 
-function countsByProject(s: CountState): Map<ProjectId, Counts> {
-  const input = { sessions: s.sessions, statuses: shownStatuses(s), tasks: s.tasks, inbox: s.inbox }
+function countsByProject(s: CountState): Map<ProjectId, number> {
+  const input = { sessions: s.sessions, statuses: shownStatuses(s), tasks: s.tasks }
   if (last && sameInput(last.input, input)) return last.byProject
-  const byProject = new Map<ProjectId, Counts>()
+  const byProject = new Map<ProjectId, number>()
   for (const x of input.sessions) {
-    const c = byProject.get(x.projectId) ?? { needsYou: 0, inbox: 0 }
-    if (NEEDS_YOU.has(effectiveStatus(input.statuses[x.id] ?? x.status, s.tasks[x.id]))) c.needsYou++
-    c.inbox += s.inbox[x.id] ?? 0
-    byProject.set(x.projectId, c)
+    const n = byProject.get(x.projectId) ?? 0
+    byProject.set(x.projectId, n + (NEEDS_YOU.has(effectiveStatus(input.statuses[x.id] ?? x.status, s.tasks[x.id])) ? 1 : 0))
   }
   last = { input, byProject }
   return byProject
 }
 
-export const needsYouCount = (s: CountState, projectId: ProjectId): number =>
-  (countsByProject(s).get(projectId) ?? ZERO).needsYou
-
-export const inboxCount = (s: CountState, projectId: ProjectId): number =>
-  (countsByProject(s).get(projectId) ?? ZERO).inbox
+export const needsYouCount = (s: CountState, projectId: ProjectId): number => countsByProject(s).get(projectId) ?? 0

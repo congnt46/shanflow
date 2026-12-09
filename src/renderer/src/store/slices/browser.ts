@@ -1,13 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { bySession } from '../../components/browser/state/pages'
+import type { InAppPlacement } from '@shared/protocol'
 import type { State } from '../types'
-import { browserOnScreen, sideFree } from '../dock-visibility'
+import { browserOnScreen, browserShownId, panelOpen, sideFree } from '../dock-visibility'
 import type { EventHandlers, EventOf, Slice } from './kit'
 
 const api = window.api
 
 export interface BrowserSlice {
   browserFull: boolean
+  browserFloat: boolean
+  browserPop: boolean
   browserFlash: number
 
   hydrateBrowser(): Promise<void>
@@ -15,13 +18,23 @@ export interface BrowserSlice {
   closeBrowser(): void
   focusBrowserAddress(): void
   setBrowserFull(full: boolean): void
+  placeBrowser(at: BrowserPlacement): void
   openBrowserAtFront(): void
   openLinkInBrowser(sessionId: string, url: string): Promise<boolean>
   snapshotBrowserPage(pageId: string): Promise<void>
 }
 
+export type BrowserPlacement = InAppPlacement | 'popover'
+
+function revealBrowser(s: State): void {
+  if (s.placements.browser === 'float') s.placeBrowser('float')
+  else s.revealFacet('browser')
+}
+
 export const createBrowserSlice: Slice<BrowserSlice> = (set, get) => ({
   browserFull: false,
+  browserFloat: false,
+  browserPop: false,
   browserFlash: 0,
 
   hydrateBrowser: async () => {
@@ -30,7 +43,8 @@ export const createBrowserSlice: Slice<BrowserSlice> = (set, get) => ({
   },
   toggleBrowser: () => {
     const s = get()
-    if (s.browserFull) s.closeBrowser()
+    if (s.browserFull || s.browserFloat) s.closeBrowser()
+    else if (s.placements.browser === 'float' && !browserOnScreen(s)) s.placeBrowser('float')
     else if (s.placements.browser === 'full' && !browserOnScreen(s)) {
       s.setPanelFacet('browser')
       s.setBrowserFull(true)
@@ -38,7 +52,7 @@ export const createBrowserSlice: Slice<BrowserSlice> = (set, get) => ({
   },
   closeBrowser: () => {
     const s = get()
-    if (s.browserFull) set({ browserFull: false })
+    if (s.browserFull || s.browserFloat) set({ browserFull: false, browserFloat: false })
     else if (browserOnScreen(s)) s.toggleDockCollapsed()
   },
   focusBrowserAddress: () => {
@@ -46,18 +60,23 @@ export const createBrowserSlice: Slice<BrowserSlice> = (set, get) => ({
     const sessionId = s.activeId
     if (!sessionId) return
     if (inWindow(s, sessionId)) return void api.browserFocusWindow(sessionId, 'address').catch(() => {})
-    if (!browserOnScreen(s)) s.revealFacet('browser')
+    if (!browserOnScreen(s)) revealBrowser(s)
     s.selectAddress(sessionId)
   },
-  setBrowserFull: (full) => {
+  setBrowserFull: (full) => get().placeBrowser(full ? 'full' : 'dock'),
+  placeBrowser: (at) => {
     const s = get()
-    s.rememberPlacement('browser', full ? 'full' : 'dock')
-    if (!full) {
-      set({ browserFull: false })
+    const sessionId = s.activeId
+    const page = sessionId ? browserShownId(s, sessionId, s.browserFull) : null
+    s.rememberPlacement('browser', at === 'popover' ? 'dock' : at)
+    if (at === 'dock' || at === 'popover') {
+      set({ browserFull: false, browserFloat: false, browserPop: at === 'popover' })
+      if (at === 'popover' && sessionId) s.showBrowserPage(sessionId, page)
       return s.revealFacet('browser')
     }
-    if (s.panelFacet === 'browser' && !s.dockCollapsed) s.toggleDockCollapsed()
-    set({ browserFull: true })
+    if (s.panelFacet === 'browser' && panelOpen(s)) s.toggleDockCollapsed()
+    s.showSide()
+    set({ browserFull: at === 'full', browserFloat: at === 'float', browserPop: false })
   },
   openBrowserAtFront: () => {
     const s = get()
@@ -66,7 +85,7 @@ export const createBrowserSlice: Slice<BrowserSlice> = (set, get) => ({
     const front = s.browserFront[sessionId]
     if (inWindow(s, sessionId)) return void (front && api.browserFocusWindow(sessionId, { pageId: front }).catch(() => {}))
     if (front) s.showBrowserPage(sessionId, front)
-    if (!browserOnScreen(s)) s.revealFacet('browser')
+    if (!browserOnScreen(s)) revealBrowser(s)
     set((st) => ({ browserFlash: st.browserFlash + 1 }))
   },
   openLinkInBrowser: async (sessionId, url) => {
@@ -78,7 +97,7 @@ export const createBrowserSlice: Slice<BrowserSlice> = (set, get) => ({
       return true
     }
     s.showBrowserPage(sessionId, opened.pageId)
-    if (!browserOnScreen(s)) s.revealFacet('browser')
+    if (!browserOnScreen(s)) revealBrowser(s)
     set((st) => ({ browserFlash: st.browserFlash + 1 }))
     return true
   },
@@ -99,8 +118,8 @@ function revealPage(s: State, e: EventOf<'browser.reveal'>): void {
     return
   }
   if (!sideFree(s)) return
-  s.showBrowserPage(e.sessionId, e.pageId)
-  s.revealFacet('browser')
+  if (!s.browserPop) s.showBrowserPage(e.sessionId, e.pageId)
+  revealBrowser(s)
 }
 
 export function inWindow(s: Pick<State, 'toolWindows'>, sessionId: string): boolean {

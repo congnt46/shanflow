@@ -11,6 +11,7 @@ import {
 import { resolveClaudeBinary, sdkSpawnEnv } from './env'
 import { withCuratedLegacy } from './curated-legacy'
 import type { PlanUsageMemory, SdkUsageResponse } from './plan-usage'
+import { dropProbe, loadProbe, saveProbe } from './saved-probe'
 import { logger } from '../platform/logger'
 
 const log = logger('agent/models')
@@ -19,7 +20,9 @@ const PROBE_TIMEOUT_MS = 10_000
 
 let cache: SupportedModel[] | null = null
 let cachedAt = 0
-export const CATALOG_TTL_MS = 60 * 60 * 1000
+export const CATALOG_TTL_MS = 24 * 60 * 60 * 1000
+let savedPath: string | undefined
+let inflight: Promise<SupportedModel[]> | null = null
 
 function toSupported(m: ModelInfo): SupportedModel {
   const displayVersion = modelVersion(m.description)
@@ -52,7 +55,7 @@ async function subscriptionType(handle: Query, planUsage: PlanUsageMemory): Prom
       skipBehaviors: true
     })) as SdkUsageResponse
     const perModel = planUsage.read(res, askedAt)?.modelScoped?.map((m) => m.label)
-    log.info(`plan usage at startup: per-model weekly ${perModel?.join(', ') || 'none'}`)
+    log.info(`plan usage at catalog probe: per-model weekly ${perModel?.join(', ') || 'none'}`)
     return res.subscription_type ?? null
   } catch (e) {
     log.warn(`subscription_type read failed (curated tier stays 200k): ${e instanceof Error ? e.message : e}`)
@@ -108,18 +111,35 @@ export function forgetClaudeAccount(): void {
   authRead = false
   authWithoutConnectors = undefined
   claude = {}
+  if (savedPath) dropProbe(savedPath)
+}
+
+export function keepClaudeProbeAt(path: string): void {
+  savedPath = path
+  const saved = loadProbe(path)
+  if (!saved) return
+  cache = saved.models
+  cachedAt = saved.savedAt
+  authRead = true
+  authWithoutConnectors = saved.login ?? undefined
+  claude = saved.account
+}
+
+export function refreshClaudeCatalog(cwd: string, planUsage: PlanUsageMemory): Promise<SupportedModel[]> {
+  inflight ??= probeSupportedModels(cwd, planUsage).finally(() => (inflight = null))
+  return inflight
 }
 
 export function claudeAccount(): ClaudeAccount {
   return { ...claude, ...(authWithoutConnectors ? { auth: authWithoutConnectors } : {}) }
 }
 
-let inflight: Promise<SupportedModel[]> | null = null
-
 export function getSupportedModels(cwd: string, planUsage: PlanUsageMemory): Promise<SupportedModel[]> {
-  if (cache && authRead && Date.now() - cachedAt < CATALOG_TTL_MS) return Promise.resolve(cache)
-  inflight ??= probeSupportedModels(cwd, planUsage).finally(() => (inflight = null))
-  return inflight
+  return cache && authRead ? Promise.resolve(cache) : refreshClaudeCatalog(cwd, planUsage)
+}
+
+export function refreshStaleClaudeCatalog(cwd: string, planUsage: PlanUsageMemory): void {
+  if (Date.now() - cachedAt >= CATALOG_TTL_MS) void refreshClaudeCatalog(cwd, planUsage)
 }
 
 async function probeSupportedModels(cwd: string, planUsage: PlanUsageMemory): Promise<SupportedModel[]> {
@@ -145,6 +165,8 @@ async function probeSupportedModels(cwd: string, planUsage: PlanUsageMemory): Pr
     claude = { ...claude, ...(plan ? { plan } : {}), ...(await initFacts(handle)) }
     cache = withCuratedLegacy(models.map(toSupported), plan)
     cachedAt = Date.now()
+    if (savedPath && authRead)
+      saveProbe(savedPath, { savedAt: cachedAt, models: cache, login: authWithoutConnectors ?? null, account: claude })
     log.info(`supportedModels: ${cache.length}, plan=${plan ?? 'none'} (${cache.map((m) => m.value).join(', ')})`)
     return cache
   } catch (e) {

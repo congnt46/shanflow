@@ -23,7 +23,6 @@ export function settingsState(settings: AppSettings): Partial<State> {
     newSessionEngine: settings.newSessionEngine ?? 'claude',
     autoCompactIdle: settings.autoCompactIdle,
     autoCompactCeiling: settings.autoCompactCeiling,
-    promptSuggest: settings.promptSuggest,
     suggestNextSteps: settings.suggestNextSteps ?? true,
     thinkingDisplay: settings.thinkingDisplay,
     notifyOnNeedsYou: settings.notifyOnNeedsYou,

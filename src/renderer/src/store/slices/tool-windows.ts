@@ -34,7 +34,8 @@ export const createToolWindowsSlice: Slice<ToolWindowsSlice> = (set, get) => ({
     const s = get()
     if (!toolInWindow(s, tool)) return false
     log('pressToolWindow', { tool })
-    void api.pressToolWindow(tool, s.placements[tool])
+    const back = s.placements[tool]
+    void api.pressToolWindow(tool, back === 'bottom' ? undefined : back)
     return true
   }
 })

@@ -262,7 +262,7 @@ export class TurnEngine {
   async compactLargeSessions(timeoutMs = 60_000): Promise<void> {
     const batch = this.largeParkedSessions().map((id) => {
       this.runner.runTurn({ sessionId: id, prompt: '/compact', perCall: {} })
-      return this.registry.liveRun(id)?.done
+      return this.registry.released(id)
     })
     await Promise.race([Promise.allSettled(batch), new Promise((r) => setTimeout(r, timeoutMs).unref())])
   }

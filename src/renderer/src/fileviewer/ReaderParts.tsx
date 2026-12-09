@@ -50,9 +50,9 @@ export function ReaderBody({
   imageTools?: boolean | undefined
   onOpenWindow: () => void
 }): React.JSX.Element {
-  const { content, path, raw, preview, rk, bodyRef, find, isCode, wrap, toggleWrap, canWrap } = reader
+  const { content, path, raw, preview, rk, bodyRef, find, isCode, wrap, toggleWrap, canWrap, stale } = reader
   const [menu, setMenu] = useState<MenuPos | null>(null)
-  const git = useGitLines(path, content)
+  const git = useGitLines(path, stale ? undefined : content)
   const zoomOff = paneOwnsZoom(content, rk, raw, preview)
   const { zoom, reset: resetZoom, style: zoomStyle } = useContentZoom(bodyRef, path, !zoomOff)
   const picture = content?.kind === 'image'
@@ -67,6 +67,14 @@ export function ReaderBody({
 
   return (
     <div className="glance-bodywrap">
+      {stale && (
+        <div className="fv-stale" role="status">
+          File changed on disk ·{' '}
+          <button type="button" onClick={reader.reload}>
+            Reload
+          </button>
+        </div>
+      )}
       <div
         className="glance-body"
         ref={bodyRef}

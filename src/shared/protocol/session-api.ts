@@ -58,6 +58,7 @@ export interface SessionApi {
   getSubAgentEffort(sessionId: string, agentId: string): Promise<string | undefined>
   getUsage(sessionId: string): Promise<UsageSnapshot | null>
   getSupportedModels(): Promise<SupportedModel[]>
+  recheckClaudeModels(): Promise<SupportedModel[]>
   repairSession(sessionId: string): Promise<number>
   renameSession(sessionId: string, title: string): Promise<void>
   archiveSession(sessionId: string): Promise<void>

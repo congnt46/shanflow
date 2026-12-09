@@ -40,17 +40,42 @@ export const canSubmit = (name: string, v: FormValues): boolean =>
   name.trim().length > 0 &&
   (v.transport === 'stdio' ? v.command.trim().length > 0 : v.url.trim().length > 0)
 
+const quoteArg = (a: string): string => {
+  if (a && !/[\s'"]/.test(a)) return a
+  if (!a.includes("'")) return `'${a}'`
+  return `"${a.replace(/["\\]/g, '\\$&')}"`
+}
+
+export const joinArgs = (args: string[]): string => args.map(quoteArg).join(' ')
+
+const ARG_PIECE = /'([^']*)'|"((?:\\.|[^"\\])*)"|(\s+)|([^\s'"]+|['"])/g
+
+export function splitArgs(text: string): string[] {
+  const out: string[] = []
+  let cur: string | null = null
+  for (const [, single, double, space, bare] of text.matchAll(ARG_PIECE)) {
+    if (space !== undefined) {
+      if (cur !== null) out.push(cur)
+      cur = null
+      continue
+    }
+    cur = (cur ?? '') + (single ?? double?.replace(/\\(["\\])/g, '$1') ?? bare)
+  }
+  if (cur !== null) out.push(cur)
+  return out
+}
+
 export function buildConfig(v: FormValues): McpServerConfig {
   const pairs = Object.fromEntries(
     v.envRows.filter((r) => r.key.trim()).map((r) => [r.key.trim(), r.value])
   )
   const desc = v.description.trim() ? { description: v.description.trim() } : {}
   if (v.transport === 'stdio') {
-    const a = v.args.trim() ? v.args.trim().split(/\s+/) : undefined
+    const a = splitArgs(v.args)
     return {
       type: 'stdio',
       command: v.command.trim(),
-      ...(a ? { args: a } : {}),
+      ...(a.length ? { args: a } : {}),
       ...(Object.keys(pairs).length ? { env: pairs } : {}),
       ...desc
     }
@@ -66,8 +91,8 @@ export function buildConfig(v: FormValues): McpServerConfig {
 export function configFromEntry(e: McpCatalogEntry): McpServerConfig {
   const desc = e.desc ? { description: e.desc } : {}
   if (e.transport === 'stdio') {
-    const a = e.args?.trim() ? e.args.trim().split(/\s+/) : undefined
-    return { type: 'stdio', command: (e.cmd ?? '').trim(), ...(a ? { args: a } : {}), ...desc }
+    const a = splitArgs(e.args ?? '')
+    return { type: 'stdio', command: (e.cmd ?? '').trim(), ...(a.length ? { args: a } : {}), ...desc }
   }
   return { type: e.transport, url: (e.url ?? '').trim(), ...desc }
 }
@@ -93,7 +118,7 @@ export function seedFromServer(s: McpServerFull): FormSeed {
       ...base,
       transport: 'stdio',
       command: s.config.command,
-      args: (s.config.args ?? []).join(' '),
+      args: joinArgs(s.config.args ?? []),
       url: '',
       envRows: Object.entries(s.config.env ?? {}).map(([key, value]) => ({ key, value }))
     }

@@ -13,7 +13,7 @@ export interface TurnGates {
   hasOpenGate(sessionId: string): boolean
   cancelGates(sessionId: string): void
   requestPermission(sessionId: string, projectPath: string, req: ToolPermissionRequest): Promise<PermissionOutcome>
-  askQuestion(sessionId: string, input: Record<string, unknown>, toolUseId: string): Promise<string | null>
+  askQuestion(sessionId: string, input: Record<string, unknown>, toolUseId: string, signal?: AbortSignal): Promise<string | null>
   askUserInput(
     sessionId: string,
     questions: AgentQuestion[],

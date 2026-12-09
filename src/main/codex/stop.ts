@@ -74,6 +74,11 @@ export class StopController {
     })
   }
 
+  public stopChildren(): Promise<void> | undefined {
+    const turns = this.run.childTurns()
+    return turns.length ? this.stopSubtree(this.run.runThreads().slice(1), turns) : undefined
+  }
+
   private async subtreeFlow(threads: string[], turns: ChildTurn[]): Promise<void> {
     const server = this.run.server()
     if (!server) return

@@ -3,6 +3,7 @@ import { realpathSync } from 'node:fs'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { AcpPayload } from './acp-step'
 import type { AgyProfile } from './agy-profile'
+import { readOnlyCommand } from './read-only-command'
 import { kindOf, toolRefOf } from './tool-map'
 
 export class ReadFence {
@@ -18,6 +19,8 @@ export class ReadFence {
 
   public allows(call: AcpPayload): boolean {
     const kind = kindOf(call, this.toolNames)
+    const line = toolRefOf(call, this.toolNames).args.command_line
+    if (kind === 'execute') return typeof line === 'string' && readOnlyCommand(line, (p) => this.inside(p))
     const paths = [this.pathOf(call), ...call.locations.map((l) => l.path)].filter(Boolean)
     return (kind === 'read' || kind === 'search') && paths.length > 0 && paths.every((p) => this.inside(p))
   }

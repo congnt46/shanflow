@@ -45,6 +45,7 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
   private binaryEpoch = 0
   private launchedEpoch = 0
   private launchedLogin: string | undefined
+  private shutDownOnly = false
 
   public constructor(
     private readonly deps: AuthCheckDeps,
@@ -61,14 +62,16 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
 
   public check(recheck: EngineRecheck | undefined): Promise<EngineAuth> {
     if (recheck === undefined) return this.availability.checked() ? Promise.resolve(this.snapshot()) : this.first()
+    if (recheck === 'read' && !this.deps.current()) return this.signedInElsewhere() ? this.first() : Promise.resolve(this.snapshot())
     switch (PLANS[recheck][this.snapshot().state]) {
       case 'snapshot':
-        return this.loginChanged() ? this.restart() : Promise.resolve(this.snapshot())
+        return this.loginChanged() ? this.shutDown() : Promise.resolve(this.snapshot())
       case 'reread':
         return this.reread()
       case 'rebind':
         return this.rebind()
       case 'restart':
+        this.shutDownOnly = false
         return this.restart()
     }
   }
@@ -110,6 +113,10 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
     this.availability.rejected(this.deps.current()?.generation ?? this.generation)
   }
 
+  public loginReplaced(): void {
+    this.availability.loginReplaced()
+  }
+
   public download(state: DownloadState): void {
     this.availability.download(state)
   }
@@ -123,14 +130,27 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
   }
 
   public serverExited(generation: number): void {
-    if (generation === this.generation) this.availability.restartPending(false)
+    if (generation !== this.generation) return
+    this.availability.restartPending(false)
+    this.shutDownOnly = false
   }
 
   private loginChanged(): boolean {
     const stamp = this.deps.loginStamp()
     if (!this.deps.current() || stamp === this.launchedLogin) return false
-    log.info('codex login file changed since the server started: restarting it at idle')
+    log.info('codex login file changed since the server started: shutting it down at idle')
     return true
+  }
+
+  private signedInElsewhere(): boolean {
+    const { state } = this.snapshot()
+    return (state === 'signed-out' || state === 'rejected') && this.deps.loginStamp() !== this.launchedLogin
+  }
+
+  private shutDown(): Promise<EngineAuth> {
+    if (this.restarting) return this.restarting
+    this.shutDownOnly = true
+    return this.restart()
   }
 
   private first(): Promise<EngineAuth> {
@@ -163,9 +183,11 @@ export class CodexAuthCheck implements AuthMonitor, AccountObserver {
   }
 
   private async recycleAndCheck(): Promise<EngineAuth> {
+    const respawn = !this.shutDownOnly
+    this.shutDownOnly = false
     this.availability.restartPending(false)
     await this.deps.recycle().catch((err: unknown) => log.warn(`codex app-server recycle failed: ${errorText(err)}`))
-    return this.refresh()
+    return respawn ? this.refresh() : this.snapshot()
   }
 
   private async refresh(): Promise<EngineAuth> {

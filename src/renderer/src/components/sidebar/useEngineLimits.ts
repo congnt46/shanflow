@@ -9,35 +9,30 @@ const RESET_SLACK_MS = 1000
 
 export function useEngineLimits(
   engine: ExternalEngine,
-  enabled = true
+  open: boolean
 ): { limits: EngineLimits | null | undefined; now: number } {
   const limits = useStore((s) => s.engineLimits[engine])
   const loadEngineLimits = useStore((s) => s.loadEngineLimits)
   const [now, setNow] = useState(Date.now)
 
   useEffect(() => {
-    if (!enabled) return
-    const pull = (): void => {
-      setNow(Date.now())
-      void loadEngineLimits(engine)
-    }
-    pull()
-    window.addEventListener('focus', pull)
-    return () => window.removeEventListener('focus', pull)
-  }, [engine, enabled, loadEngineLimits])
+    if (!open) return
+    setNow(Date.now())
+    void loadEngineLimits(engine)
+  }, [engine, open, loadEngineLimits])
 
   useEffect(() => setNow(Date.now()), [limits])
 
   const resetAt = nextResetAt(limits, now)
   useEffect(() => {
-    if (!enabled || resetAt === undefined) return
+    if (!open || resetAt === undefined) return
     const delay = Math.min(MAX_DELAY_MS, resetAt - Date.now() + RESET_SLACK_MS)
     const timer = setTimeout(() => {
       setNow(Date.now())
       void loadEngineLimits(engine)
     }, delay)
     return () => clearTimeout(timer)
-  }, [resetAt, engine, enabled, loadEngineLimits])
+  }, [resetAt, engine, open, loadEngineLimits])
 
   return { limits, now }
 }

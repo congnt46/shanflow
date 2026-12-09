@@ -39,7 +39,7 @@ export function ToolWindowFrame({
   children: ReactNode
 }): React.JSX.Element {
   const toMain = (m: PlacementMode): void => {
-    if (m === 'window' || m === 'popover' || !scope) return
+    if (m === 'window' || m === 'popover' || m === 'bottom' || !scope) return
     const place = (): void => void window.api.placeTool(tool, scope, m)
     if (beforeBack) void beforeBack().then(place)
     else place()

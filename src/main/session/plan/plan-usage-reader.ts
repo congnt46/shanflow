@@ -36,6 +36,15 @@ export class PlanUsageReader {
     return data
   }
 
+  public remember(usage: PlanUsage): void {
+    this.persist(usage)
+    this.cache = { at: Date.now(), data: usage, live: true }
+  }
+
+  public saved(): PlanUsage | null {
+    return this.readSnapshot()
+  }
+
   public history(): PlanUsageSample[] {
     return this.snapshot?.getHistory() ?? []
   }

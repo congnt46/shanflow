@@ -70,7 +70,7 @@ function isSelfGated(toolName: string): boolean {
 export function createCanUseTool(params: StartTurnParams, getPermissionMode: () => PermissionMode): CanUseTool {
   return async (toolName, input, options): Promise<PermissionResult> => {
     if (toolName === 'AskUserQuestion') {
-      const answer = await params.askQuestion(input, options.toolUseID)
+      const answer = await params.askQuestion(input, options.toolUseID, options.signal)
       return answer != null
         ? { behavior: 'deny', message: answer, interrupt: false }
         : {
@@ -108,7 +108,8 @@ export function createCanUseTool(params: StartTurnParams, getPermissionMode: () 
       danger: toolDanger(toolName, input),
       agentId: options.agentID,
       escalationReason: options.decisionReason,
-      toolUseId: options.toolUseID
+      toolUseId: options.toolUseID,
+      signal: options.signal
     })
     if (decision === 'allow') return { behavior: 'allow', updatedInput: input, decisionClassification: classification }
     const waited = waitedOutNotice(toolName, { timedOut, held })

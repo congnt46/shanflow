@@ -7,14 +7,6 @@ import type { EventHandlers, Slice } from './kit'
 
 const api = window.api
 
-let suggestSeq = 0
-
-const lastSuggestContext = new Map<string, string>()
-
-export function clearSuggestContext(sessionId: string): void {
-  lastSuggestContext.delete(sessionId)
-}
-
 export function resolveForecast(s: State, sid: string): Partial<State> {
   const { [sid]: _f, ...forecast } = s.forecast
   const { [sid]: _d, ...forecastDismissed } = s.forecastDismissed
@@ -33,7 +25,6 @@ export interface ComposerSlice {
   pendingRestore: { doc: ComposerDoc; focus: boolean } | null
   parkedRestores: Record<string, ComposerDoc>
   unsentPrompts: Record<string, { text: string; at: number }[]>
-  suggestions: Record<string, string>
   skills: Record<string, SkillInfo[]>
   commands: Record<string, SlashCommand[]>
   forecast: Record<string, Forecast | null>
@@ -53,8 +44,6 @@ export interface ComposerSlice {
   takeParkedRestore(key: string): ComposerDoc | undefined
   requestComposer(what: 'attach' | 'style' | 'review'): void
   clearPendingComposer(): void
-  loadSuggestion(sessionId: string): Promise<void>
-  clearSuggestion(sessionId: string): void
   seedCommands(sessionId: string, fresh?: boolean): Promise<void>
   loadSkills(projectId: string): Promise<void>
   setForecast(sessionId: string, f: Forecast | null): void
@@ -75,7 +64,6 @@ export const createComposerSlice: Slice<ComposerSlice> = (set, get) => ({
   pendingRestore: null,
   parkedRestores: {},
   unsentPrompts: {},
-  suggestions: {},
   skills: {},
   commands: {},
   forecast: {},
@@ -145,49 +133,6 @@ export const createComposerSlice: Slice<ComposerSlice> = (set, get) => ({
   },
   requestComposer: (what) => set({ pendingComposer: what }),
   clearPendingComposer: () => set((s) => (s.pendingComposer ? { pendingComposer: null } : s)),
-
-  async loadSuggestion(sessionId) {
-    if (!get().promptSuggest) return
-    const items = get().threads[sessionId] ?? []
-    const lines: string[] = []
-    let budget = 2000
-    for (let i = items.length - 1; i >= 0 && budget > 0; i--) {
-      const it = items[i]
-      if (!it) continue
-      let line = ''
-      if (it.role === 'user') line = `D: ${it.text}`
-      else if (it.role === 'assistant' && it.text) line = `A: ${it.text}`
-      else if (it.role === 'action') {
-        const result = it.card.resultLabel ? ` → ${it.card.resultLabel}` : ''
-        const detail = it.card.detail && it.card.detail !== it.card.subtitle ? ` — ${it.card.detail}` : ''
-        line = `> ${it.card.name} ${it.card.subtitle}${detail}${result}`.trim()
-      }
-      if (!line) continue
-      line = line.slice(0, 400)
-      lines.push(line)
-      budget -= line.length
-    }
-    if (!lines.length) return
-    const context = lines.reverse().join('\n')
-    if (lastSuggestContext.get(sessionId) === context) return
-    lastSuggestContext.set(sessionId, context)
-    const seq = ++suggestSeq
-    let suggestion: string | null = null
-    try {
-      suggestion = await api.suggestPrompt(context)
-    } catch {
-      suggestion = null
-    }
-    if (seq !== suggestSeq || !suggestion || !get().promptSuggest) return
-    set((s) => ({ suggestions: { ...s.suggestions, [sessionId]: suggestion as string } }))
-  },
-
-  clearSuggestion: (sessionId) =>
-    set((s) => {
-      if (s.suggestions[sessionId] === undefined) return s
-      const { [sessionId]: _, ...rest } = s.suggestions
-      return { suggestions: rest }
-    }),
 
   async seedCommands(sessionId, fresh) {
     if (!fresh && sessionId in get().commands) return

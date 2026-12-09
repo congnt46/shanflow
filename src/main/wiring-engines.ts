@@ -62,7 +62,7 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
   const codex = new CodexEngine({
     clientInfo: { name: codexClientName(!app.isPackaged), title: app.getName(), version: app.getVersion() },
     remoteIntent: {
-      get: () => stores.settings.getSettings().codexRemoteControl !== false,
+      get: () => stores.settings.getSettings().codexRemoteControl === true,
       set: (on) => void stores.settings.saveSettings({ codexRemoteControl: on })
     },
     interruptedPartials: getInterruptedPartials,
@@ -70,6 +70,7 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     binarySetting: () => stores.settings.getSettings().codexBinaryPath,
     loginStamp: codexLoginStamp,
     downloads: new CodexDownloads({ root: join(app.getPath('userData'), 'codex-engine'), fetch: (url, init) => net.fetch(url, init) }),
+    modelsFile: join(app.getPath('userData'), 'codex-engine', 'models.json'),
     turnWork: codexTurnWorkStore,
     limitHistory: stores.engineLimitHistory,
     appTools,
@@ -117,7 +118,8 @@ export function wireEngines(deps: EngineWiringDeps): { turns: AgentTurns; ports:
     enginePalette: { codex: new CodexPalette(() => codex.rpc()), antigravity: agy.palette },
     enginePlugins: {
       claude: new ClaudePlugins(),
-      codex: new CodexPlugins(() => codex.rpc(), () => codex.mcp.heldApps())
+      codex: new CodexPlugins(() => codex.rpc(), () => codex.mcp.heldApps()),
+      antigravity: agy.plugins
     }
   }
   return { turns, ports }

@@ -21,7 +21,17 @@ export const AgyProfileSchema = z
     alwaysOptions: z.boolean(),
     elicitation: z.boolean(),
     autoCompactRatio: z.number().gt(0).lte(1),
-    toolNames: z.record(z.string(), z.enum(TOOL_KINDS))
+    toolNames: z.record(z.string(), z.enum(TOOL_KINDS)),
+    remote: z
+      .object({
+        command: z.boolean(),
+        link: z.enum(['reply', 'none']),
+        phonePrompt: z.enum(['user_message_chunk', 'none']),
+        turnEnd: z.enum(['usage_update', 'quiet']),
+        answeredElsewhere: z.enum(['cancel_request', 'none']),
+        persistsAcrossResume: z.boolean()
+      })
+      .strict()
   })
   .strict()
 

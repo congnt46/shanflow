@@ -18,7 +18,7 @@ export const createDetailsSlice: Slice<DetailsSlice> = (set, get) => ({
   detailsAt: null,
   setDetailsPlacement: (m) => {
     const s = get()
-    if (m === 'window') return
+    if (m === 'window' || m === 'bottom') return
     if (m === 'dock') {
       set({ detailsAt: null })
       return s.revealFacet('details')

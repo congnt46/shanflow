@@ -6,6 +6,7 @@ import { classifyStatus, isBinaryDiff, parseUnifiedDiff } from './diff-parse'
 import { binarySizeDelta, diffIgnoreFlags, fileDiff } from './file-size'
 
 const DIFF_CONCURRENCY = 8
+const APP_WORKTREES = '.claude/worktrees/'
 
 interface ChangeEntry {
   path: string
@@ -98,7 +99,7 @@ async function statusRows(cwd: string): Promise<Array<{ code: string; path: stri
       rows.push({ code, path, ...(oldPath !== undefined ? { oldPath } : {}) })
     } else rows.push({ code, path })
   }
-  return rows
+  return rows.filter((r) => !r.path.startsWith(APP_WORKTREES))
 }
 
 async function untrackedEntries(cwd: string): Promise<ChangeEntry[]> {

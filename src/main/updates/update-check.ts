@@ -116,11 +116,10 @@ export class UpdateCheck {
     const body = await this.ask();
     this.everyMs = everyMsOf(body) ?? this.everyMs;
     const update = updateOf(body, this.config.appVersion);
-    if (update && update.version !== this.found?.version) {
-      this.found = update;
-      log.info(`a newer version is out: ${update.version}`);
-      this.onFound(update);
-    }
+    if (!update) return null;
+    if (update.version !== this.found?.version) log.info(`a newer version is out: ${update.version}`);
+    this.found = update;
+    this.onFound(update);
     return update;
   }
 

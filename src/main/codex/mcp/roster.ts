@@ -151,10 +151,6 @@ export class CodexMcpRoster implements EngineFeed {
     return this.deps.apps.current
   }
 
-  public preloadApps(): void {
-    this.deps.apps.preload()
-  }
-
   public onChange(listener: (view: CodexMcpRosterView) => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)

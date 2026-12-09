@@ -112,7 +112,7 @@ export interface RunCallbacks {
   emit: (event: AgentEvent) => void
   status: TurnStatusReporter
   requestPermission: (req: ToolPermissionRequest) => Promise<PermissionOutcome>
-  askQuestion: (input: Record<string, unknown>, toolUseId: string) => Promise<string | null>
+  askQuestion: (input: Record<string, unknown>, toolUseId: string, signal?: AbortSignal) => Promise<string | null>
   askUserInput?:
     | ((
         questions: AgentQuestion[],

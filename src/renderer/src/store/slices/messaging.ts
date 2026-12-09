@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ChatMessage, ConversationSummary } from '@shared/protocol'
 import { appendItem, mapThreads, nextId } from '../helpers'
-import { joinSendReceipt } from '../send-receipt'
+import { openSendCard, placeSendRecord } from '../send-receipt'
 import { trackSteer, userBubble } from '../steer-state'
 import { trace } from '../../components/lib/trace'
 import type { EventHandlers, Slice, StoreGet } from './kit'
@@ -184,9 +184,11 @@ export const messagingEvents: EventHandlers<
       trusted: e.trusted,
       relation: e.relation
     }
-    const joined = joinSendReceipt(get().threads[sid] ?? [], e.title, send)
-    if (joined) set((s) => ({ threads: { ...s.threads, [sid]: joined } }))
-    else appendItem(set, sid, { id: nextId(), role: 'sent', ...send, title: e.title })
+    const items = get().threads[sid] ?? []
+    const card = openSendCard(items, e.title)
+    const record: ThreadItem = card ? { ...card, send } : { id: nextId(), role: 'sent', ...send, title: e.title }
+    const rest = card ? items.filter((it) => it !== card) : items
+    set((s) => ({ threads: { ...s.threads, [sid]: placeSendRecord(rest, record, e.targetTitle) } }))
     refreshConversations(get, sid)
   },
 

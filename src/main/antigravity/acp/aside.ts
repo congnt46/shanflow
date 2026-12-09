@@ -27,6 +27,7 @@ export interface AsideDeps extends OneShotDeps {
 }
 
 interface AsideJob {
+  sessionId: string
   facts: AsideFacts
   frame: string | undefined
   ask: AsideQuestion
@@ -63,7 +64,7 @@ export class AcpAsides {
       const [frame, proc] = await Promise.all(['thread' in source ? this.deps.frame(source.thread) : undefined, shot.ready])
       clock.mark('agy up')
       if (stream.signal.aborted) return null
-      return await this.answer(proc, { facts, frame, ask, stream, clock })
+      return await this.answer(proc, { sessionId, facts, frame, ask, stream, clock })
     } catch (err) {
       if (!stream.signal.aborted) log.warn(`[${sessionId.slice(0, 8)}] side chat failed: ${err instanceof Error ? err.message : String(err)}`)
       return null
@@ -77,7 +78,7 @@ export class AcpAsides {
     return this.shots.dispose()
   }
 
-  private async answer(proc: AcpProcess, { facts, frame, ask, stream, clock }: AsideJob): Promise<AsideAnswer | null> {
+  private async answer(proc: AcpProcess, { sessionId, facts, frame, ask, stream, clock }: AsideJob): Promise<AsideAnswer | null> {
     const { conn } = proc
     const { deps } = this
     const profile = withCapabilities(deps.profile, conn.caps)
@@ -94,6 +95,9 @@ export class AcpAsides {
     const tokens = result.usage?.totalTokens ?? 0
     if (tokens) stream.onTokens(tokens)
     const text = result.stopReason === 'end_turn' ? cleanAside(turn.answer) : null
-    return text === null ? null : { text, tokens }
+    if (text !== null) return { text, tokens }
+    const refused = turn.refused.length ? `; turned down: ${turn.refused.join(' · ')}` : ''
+    if (!stream.signal.aborted) log.info(`[${sessionId.slice(0, 8)}] side chat ended ${result.stopReason} with no answer${refused}`)
+    return null
   }
 }

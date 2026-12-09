@@ -36,7 +36,8 @@ export class EmitGate {
 
   markReady(first: readonly AgentEvent[] = []): void {
     this.ready = true
-    const backlog = [...first, ...this.pending]
+    const buffered = new Set(this.pending)
+    const backlog = [...first.filter((e) => !buffered.has(e)), ...this.pending]
     this.pending = []
     for (const event of backlog) this.send(event)
   }

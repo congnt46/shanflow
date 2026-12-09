@@ -4,11 +4,7 @@ import type { ThreadItem } from './types'
 
 type ActionThreadItem = Extract<ThreadItem, { role: 'action' }>
 
-export function joinSendReceipt(
-  items: ThreadItem[],
-  title: string | undefined,
-  send: NonNullable<ActionThreadItem['send']>
-): ThreadItem[] | undefined {
+export function openSendCard(items: ThreadItem[], title: string | undefined): ActionThreadItem | undefined {
   const open = items.filter(
     (it): it is ActionThreadItem =>
       it.role === 'action' &&
@@ -17,6 +13,10 @@ export function joinSendReceipt(
       !it.card.parentId &&
       !it.send
   )
-  const card = open.find((it) => it.card.headline === title) ?? open[0]
-  return card && [...items.filter((it) => it !== card), { ...card, send }]
+  return open.find((it) => it.card.headline === title) ?? open[0]
+}
+
+export function placeSendRecord(items: ThreadItem[], record: ThreadItem, targetTitle: string): ThreadItem[] {
+  const at = items.findIndex((it) => it.role === 'confirm' && it.status === 'sent' && it.targetTitle === targetTitle)
+  return at < 0 ? [...items, record] : items.with(at, record)
 }

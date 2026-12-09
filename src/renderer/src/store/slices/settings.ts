@@ -35,7 +35,7 @@ import { catalogStale, fetchSupportedModels } from '../model-catalog'
 const log = trace('store')
 const api = window.api
 
-const CODEX_BACKOFF_MS = [1000, 2000, 4000, 8000]
+const ENGINE_BACKOFF_MS = [1000, 2000, 4000, 8000]
 
 type ModelGap = 'list' | 'engine' | null
 
@@ -43,7 +43,6 @@ const lists = (s: State, engine: AgentEngine): boolean => s.supportedModels.some
 
 function modelGap(s: State): ModelGap {
   if (!lists(s, 'claude')) return 'list'
-  if (!lists(s, 'codex')) return 'engine'
   return EXTERNAL_ENGINES.some((e) => (s.engineAuth[e]?.modelCount ?? 0) > 0 && !lists(s, e)) ? 'engine' : null
 }
 
@@ -93,7 +92,6 @@ export interface SettingsSlice {
   thinking: ThinkingMode
   autoCompactIdle: boolean
   autoCompactCeiling: number
-  promptSuggest: boolean
   suggestNextSteps: boolean
   newSessionEngine: AgentEngine
   codexModel: ModelId
@@ -133,7 +131,6 @@ export interface SettingsSlice {
   setPermissionMode(m: PermissionMode): void
   setAutoCompactIdle(on: boolean): void
   setAutoCompactCeiling(tokens: number): void
-  setPromptSuggest(on: boolean): void
   setSuggestNextSteps(on: boolean): void
   setNotifyOnNeedsYou(on: boolean): void
   setNotifyOnTurnEnd(on: boolean): void
@@ -167,7 +164,6 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   thinking: 'high',
   autoCompactIdle: false,
   autoCompactCeiling: 0,
-  promptSuggest: true,
   suggestNextSteps: true,
   newSessionEngine: 'claude',
   newOpts: NEW_OPTS,
@@ -229,7 +225,7 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   async ensureSupportedModels() {
     const listed = modelGap(get()) === 'list' || catalogStale()
     if (listed) await fetchSupportedModels(get)
-    for (const ms of listed ? CODEX_BACKOFF_MS.slice(0, -1) : CODEX_BACKOFF_MS) {
+    for (const ms of listed ? ENGINE_BACKOFF_MS.slice(0, -1) : ENGINE_BACKOFF_MS) {
       if (modelGap(get()) !== 'engine') return
       await sleep(ms)
       await fetchSupportedModels(get)
@@ -319,11 +315,6 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
     bestEffort(api.saveSettings({ autoCompactCeiling }), 'saveSettings')
   },
 
-  setPromptSuggest: (promptSuggest) => {
-    set({ promptSuggest })
-    bestEffort(api.saveSettings({ promptSuggest }), 'saveSettings')
-    if (!promptSuggest) set({ suggestions: {} })
-  },
   setSuggestNextSteps: (suggestNextSteps) => {
     set({ suggestNextSteps })
     bestEffort(api.saveSettings({ suggestNextSteps }), 'saveSettings')
@@ -348,12 +339,10 @@ export const createSettingsSlice: Slice<SettingsSlice> = (set, get) => ({
   },
 
   setThinking: (thinking) => {
+    if (isWorkflowTier(thinking)) return
     log('setThinking', { thinking })
     set({ thinking })
-    const id = get().activeId
-    if (!id) return
-    set((s) => ({ ephemeralEffort: nextEphemeralEffort(s.ephemeralEffort, id, thinking) }))
-    bestEffort(api.saveSessionOptions(id, { thinking }), 'saveSessionOptions')
+    bestEffort(api.saveSettings({ thinking }), 'saveSettings')
   },
 
   setSessionOption: (sessionId, patch) => {

@@ -1,0 +1,181 @@
+/* Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0. */
+.term-detail .ladder-head {
+  height: 36px;
+  min-height: 36px;
+  gap: 6px;
+  padding: 0 6px;
+}
+.term-detail .ladder-head:not(:has(+ .item-head)) {
+  border-bottom: 1px solid var(--border);
+}
+.term-detail .ladder-head .back-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  justify-content: center;
+  color: var(--text-2);
+  flex: none;
+}
+.term-detail.narrow .item-head {
+  height: 32px;
+  min-height: 32px;
+  gap: 6px;
+  padding: 0 6px 0 14px;
+}
+.term-detail.wide .ladder-head {
+  padding-left: 14px;
+}
+.term-detail.wide .ladder-head:has(> .lt-btn:first-child) {
+  padding-left: 6px;
+}
+.term-detail .ladder-head .ih-acts {
+  margin-left: 0;
+}
+.ih-fw {
+  width: 1px;
+  height: 16px;
+  margin: 0 2px;
+  background: var(--border);
+  flex: none;
+}
+
+.term-detail.narrow .ts-sw {
+  margin-left: -2px;
+}
+:is(.ts-sw, .ts-name) .nm {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+:is(.ts-sw, .ts-name) .pname {
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.term-detail .ladder-head :is(.exit-tag, .run-state) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.term-detail .run-state.live {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ok-soft);
+  color: var(--ok);
+  font-weight: var(--fw-medium);
+}
+@container (max-width: 359px) {
+  .term-detail .ah-l {
+    display: none;
+  }
+}
+
+.term-detail .ladder-body {
+  position: relative;
+  margin-top: 0;
+}
+.ts-menu :is(.row-trash, .run-act, .rename-edit) {
+  display: none !important;
+}
+.ts-menu .srun-row .el {
+  display: inline !important;
+}
+
+.lt-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.term-col .ladder-head {
+  gap: 6px;
+  padding: 0 6px;
+}
+.term-col .ladder-head .nm {
+  font-size: var(--fs-ui);
+  font-weight: var(--fw-medium);
+  color: var(--text-2);
+}
+.ladder-dock.has-aside .ladder-head {
+  height: 36px;
+}
+
+.main,
+.dock-right .panel {
+  margin-bottom: var(--term-bottom, 0px);
+}
+.ladder-float,
+.rev-x-sheet,
+.ladder-dock.full {
+  bottom: var(--term-bottom, 0px);
+}
+.term-bottom {
+  position: fixed;
+  left: var(--main-left, 0px);
+  right: var(--dock-rail-w);
+  bottom: 0;
+  z-index: var(--z-dock-panel);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  border-top: 1px solid var(--border);
+  padding-bottom: 8px;
+  background: var(--bg);
+  visibility: visible;
+}
+.term-bottom > .ladder-dock {
+  flex: 1;
+  min-height: 0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.term-bottom .ladder-dock .ladder-body {
+  margin-top: 0;
+}
+.term-bottom .term-view,
+.term-bottom .t-list,
+.term-bottom .run-out {
+  padding-bottom: 8px;
+}
+.term-bottom :is(.term-col, .term-list-box, .ts-menu) .ah-l {
+  display: none;
+}
+.drag-edge.top {
+  top: -4px;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 7px;
+  cursor: row-resize;
+}
+.drag-edge.top::after {
+  left: 0;
+  right: 0;
+  top: 3px;
+  bottom: auto;
+  width: auto;
+  height: 1px;
+}
+.drag-edge.top:focus-visible::after {
+  left: 0;
+  top: 2.5px;
+  width: auto;
+  height: 2px;
+}
+body.edge-dragging.edge-rows,
+body.edge-dragging.edge-rows * {
+  cursor: row-resize !important;
+}
+.term-col {
+  position: relative;
+}
+.drag-edge.term-col-edge {
+  left: auto;
+  right: -4px;
+}

@@ -47,12 +47,3 @@ const isPlan = (it: ThreadItem): boolean => it.role === 'plan'
 
 export const withoutPlans = (items: ThreadItem[]): ThreadItem[] =>
   items.some(isPlan) ? items.filter((it) => !isPlan(it)) : items
-
-export function withEndedPlans(items: ThreadItem[]): ThreadItem[] {
-  if (!items.some(isPlan)) return items
-  return items.map((it) =>
-    it.role === 'plan' && it.steps.some((s) => s.status === 'in-progress')
-      ? { ...it, steps: it.steps.map((s) => (s.status === 'in-progress' ? { ...s, status: 'done' as const } : s)) }
-      : it
-  )
-}

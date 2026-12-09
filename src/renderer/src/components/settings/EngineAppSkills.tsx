@@ -21,7 +21,7 @@ export function EngineAppSkills({ engine, active }: { engine: ExternalEngine; ac
   const groups = [...new Set(list.map(groupOf))]
   return (
     <>
-      <EngLbl engine={engine} text={`${ENGINE_NAME[engine]} sessions`} sub="applies to every project" />
+      <EngLbl engine={engine} text={`${ENGINE_NAME[engine]} sessions`} {...(list.some((s) => !s.readOnly) ? { sub: 'applies to every project' } : {})} />
       {sw.skills && list.length === 0 && (
         <div className="set-row cfg-row">
           <div className="info">
@@ -41,9 +41,13 @@ export function EngineAppSkills({ engine, active }: { engine: ExternalEngine; ac
                   <b>{s.name}</b>
                   {sw.unsaved === s.path && <span role="alert">not saved</span>}
                 </div>
-                <div className="ctl">
-                  <Switch ariaLabel={s.name} on={sw.isOn(s)} onChange={() => sw.toggle(s)} />
-                </div>
+                {s.readOnly ? (
+                  <div className="ctl" />
+                ) : (
+                  <div className="ctl">
+                    <Switch ariaLabel={s.name} on={sw.isOn(s)} onChange={() => sw.toggle(s)} />
+                  </div>
+                )}
               </div>
             ))}
         </Fragment>

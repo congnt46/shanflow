@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { join } from 'path'
-import { BrowserWindow } from 'electron'
+import { BrowserWindow, type WebContents } from 'electron'
 import { CHANNELS, type FileOpenRequest, type FindInPageOptions } from '@shared/protocol'
-import { ViewerFileWatchers } from '../file-viewer/viewer-watch'
+import { SenderFileWatchers } from '../file-viewer/viewer-watch'
 import { DEMO_PARTITION, DEMO_SCHEME, unmountDemo } from '../file-viewer/demo-protocol'
 import {
   blockReloadAccelerators,
@@ -18,7 +18,7 @@ let fileViewerWindow: BrowserWindow | null = null
 let viewerReady = false
 let pendingOpen: FileOpenRequest | null = null
 
-const viewerWatchers = new ViewerFileWatchers((path) => fileViewerWindow?.webContents.send(CHANNELS.fileChanged, { path }))
+const fileWatchers = new SenderFileWatchers(CHANNELS.fileChanged)
 
 export function getFileViewerWindow(): BrowserWindow | null {
   return fileViewerWindow
@@ -50,7 +50,6 @@ function createFileViewerWindow(): void {
     fileViewerWindow = null
     viewerReady = false
     pendingOpen = null
-    viewerWatchers.closeAll()
     unmountDemo()
   })
 
@@ -115,10 +114,10 @@ export function stopFindInViewer(): void {
   fileViewerWindow?.webContents.stopFindInPage('clearSelection')
 }
 
-export function watchViewerFile(path: string): void {
-  viewerWatchers.watch(path)
+export function watchViewerFile(path: string, sender: WebContents): void {
+  fileWatchers.watch(path, sender)
 }
 
-export function unwatchViewerFile(path: string): void {
-  viewerWatchers.unwatch(path)
+export function unwatchViewerFile(path: string, sender: WebContents): void {
+  fileWatchers.unwatch(path, sender)
 }

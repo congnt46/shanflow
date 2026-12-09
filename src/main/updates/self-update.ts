@@ -31,12 +31,13 @@ export class SelfUpdate {
     updater.onReady((version) => this.readied(version));
     updater.onError((err) => {
       this.failed = true;
-      log.info("the update could not be downloaded; the titlebar links to the download", err);
+      log.info("the update could not be downloaded; the titlebar links to the download and the next check tries again", err);
       if (this.latest) this.announce(this.latest);
     });
   }
 
   public found(update: AvailableUpdate): void {
+    if (update.version === this.latest?.version && !this.failed) return;
     this.latest = update;
     this.ready = null;
     this.restartAsked = false;

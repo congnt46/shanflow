@@ -37,6 +37,7 @@ export class EngineFeeds implements EngineFeed {
     this.mcp = new CodexMcpRoster({ access, apps, config: new CodexMcpConfig(access) })
     this.auth.onChange((auth) => this.limits.accountChanged(auth))
     this.signIn = new CodexAccountSignIn(access, () => {
+      auth.loginReplaced()
       this.account.invalidate()
       return this.auth.reread()
     })

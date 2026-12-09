@@ -46,7 +46,6 @@ export function settleIdlePatch(s: State, sid: string): Partial<State> {
     runMeta: without(s.runMeta, sid),
     ...patchPhase(s, sid, {
       recompacted: undefined,
-      suggestOnIdle: undefined,
       clearingContext: undefined,
       turnDone: undefined
     })

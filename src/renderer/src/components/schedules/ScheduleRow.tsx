@@ -2,35 +2,66 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import type { ScheduleView } from '@shared/protocol'
 import { useStore } from '../../store'
-import { Switch } from '../settings/controls'
+import { sessionStatus } from '../../store/session-status'
 import { WsTile } from '../titlebar/ws-tile'
 import { isCmdOrCtrl, isMacPlatform } from '../lib/keyboard'
 import type { MenuPos } from '../sidebar/RailMenu'
 import { trace } from '../lib/trace'
 import { KebabMark, RunGlyphMark } from './marks'
-import { rowStatus, type RowStatus } from './list-status'
+import { leadGlyph, rowStatus, type RowStatus } from './list-status'
 import { FixLink } from './FixLink'
 import { FactDot } from '../lib/FactDot'
 import { ScheduleMenu, menuUnder } from './ScheduleMenu'
-import { focusRowOnMount, useRowFocus } from './focus'
-import { isRepeat, scheduleName, targetSession, useRunFacts, useScheduleActions, whenSummary } from './schedule-actions'
+import { useRowFocus } from './focus'
+import { isRepeat, targetSession, useRunFacts, useScheduleActions, whenSummary } from './schedule-actions'
 
 const log = trace('schedules')
 
 function Where({ view }: { view: ScheduleView }) {
   const project = useStore((s) => s.projects.find((p) => p.id === view.projectId))
   const ws = useStore((s) => (s.workspaces.length > 1 ? s.workspaces.find((w) => w.id === project?.workspaceId) : undefined))
-  const sid = targetSession(view.target)
-  const session = useStore((s) => (sid ? s.sessions.find((x) => x.id === sid) : undefined))
   return (
     <span className="nb">
-      {!isRepeat(view) && ws && <WsTile ws={ws} initial />}
-      <span className="nbt">{isRepeat(view) ? `in ${session?.title ?? 'a session'}` : (project?.name ?? 'a removed project')}</span>
+      {ws && <WsTile ws={ws} initial />}
+      <span className="nbt">{project?.name ?? 'a removed project'}</span>
     </span>
   )
 }
 
-function StatusCell({ status, view }: { status: RowStatus; view: ScheduleView }) {
+function Lead({ view, runSid }: { view: ScheduleView; runSid: string | undefined }) {
+  const status = useStore((s) => (runSid ? sessionStatus(s, runSid) : undefined))
+  const unseen = useStore((s) => (runSid ? (s.unseen[runSid] ?? false) : false))
+  const glyph = leadGlyph(view, status, unseen)
+  return <span className="gl">{glyph && <RunGlyphMark glyph={glyph} />}</span>
+}
+
+function RowName({ view }: { view: ScheduleView }) {
+  const sid = targetSession(view.target)
+  const session = useStore((s) => (sid ? s.sessions.find((x) => x.id === sid)?.title : undefined))
+  const name = isRepeat(view) ? (session ?? 'A removed session') : view.name
+  return (
+    <span className="nm" data-tip={isRepeat(view) ? undefined : name}>
+      {name}
+    </span>
+  )
+}
+
+function StatusCell({ status, view, onResume }: { status: RowStatus; view: ScheduleView; onResume: () => void }) {
+  if (!view.enabled)
+    return (
+      <div className="b">
+        <button
+          type="button"
+          className="btn resume"
+          onClick={(e) => {
+            e.stopPropagation()
+            onResume()
+          }}
+        >
+          Resume
+        </button>
+      </div>
+    )
   if (status.kind === 'none') return <div className="b" />
   if (status.kind === 'next')
     return (
@@ -45,7 +76,6 @@ function StatusCell({ status, view }: { status: RowStatus; view: ScheduleView })
   return (
     <div className="b">
       <span className={cls} data-tip={status.title}>
-        <RunGlyphMark glyph={status.glyph} />
         <span>
           {status.text}
           {status.fix && (
@@ -65,9 +95,15 @@ function stepFocus(from: HTMLElement, dir: 1 | -1): void {
   rows[rows.indexOf(from) + dir]?.focus()
 }
 
-export function ScheduleRow({ view, now, onDelete }: { view: ScheduleView; now: number; onDelete: (view: ScheduleView) => void }) {
+interface RowProps {
+  view: ScheduleView
+  now: number
+  runSid: string | undefined
+  onDelete: (view: ScheduleView) => void
+}
+
+export function ScheduleRow({ view, now, runSid, onDelete }: RowProps) {
   const openSchedules = useStore((s) => s.openSchedules)
-  const setScheduleEnabled = useStore((s) => s.setScheduleEnabled)
   const act = useScheduleActions()
   const facts = useRunFacts(view)
   const [menu, setMenu] = useState<MenuPos | null>(null)
@@ -75,15 +111,10 @@ export function ScheduleRow({ view, now, onDelete }: { view: ScheduleView; now: 
   const ref = useRef<HTMLDivElement>(null)
   useRowFocus(view.id, ref)
   const status = rowStatus(view, { live: facts, needTitle: facts.needTitle, now })
-  const name = scheduleName(view)
   const open = (): void => {
     log('open', { id: view.id, repeat: isRepeat(view) })
     if (isRepeat(view)) act.openRepeat(view)
     else openSchedules(view.id)
-  }
-  const setEnabled = (on: boolean): void => {
-    focusRowOnMount(view.id)
-    void setScheduleEnabled(view.id, on)
   }
   const onKey = (e: KeyboardEvent<HTMLDivElement>): void => {
     const row = e.currentTarget
@@ -92,7 +123,7 @@ export function ScheduleRow({ view, now, onDelete }: { view: ScheduleView; now: 
       ArrowDown: () => stepFocus(row, 1),
       ArrowUp: () => stepFocus(row, -1),
       Enter: open,
-      ' ': () => setEnabled(!view.enabled),
+      ' ': () => act.setEnabled(view, !view.enabled),
       Delete: () => onDelete(view)
     })
     if (!run) return
@@ -104,6 +135,7 @@ export function ScheduleRow({ view, now, onDelete }: { view: ScheduleView; now: 
       ref={ref}
       className={`sch-row${view.enabled ? '' : ' paused'}${menu ? ' menu-on' : ''}`}
       tabIndex={0}
+      data-tip={isRepeat(view) ? view.prompt : undefined}
       onClick={open}
       onKeyDown={onKey}
       onContextMenu={(e) => {
@@ -111,20 +143,16 @@ export function ScheduleRow({ view, now, onDelete }: { view: ScheduleView; now: 
         setMenu({ x: e.clientX, y: e.clientY })
       }}
     >
+      <Lead view={view} runSid={runSid} />
       <div className="a">
-        <span className={`nm${isRepeat(view) ? ' q' : ''}`} data-tip={name}>
-          {name}
-        </span>
+        <RowName view={view} />
         <span className="sub">
           <span>{whenSummary(view, now)}</span>
           <span className="dot">·</span>
           <Where view={view} />
         </span>
       </div>
-      <StatusCell status={status} view={view} />
-      <span className="sw" onClick={(e) => e.stopPropagation()}>
-        <Switch on={view.enabled} onChange={setEnabled} ariaLabel={`${name} is ${view.enabled ? 'on' : 'paused'}`} />
-      </span>
+      <StatusCell status={status} view={view} onResume={() => act.setEnabled(view, true)} />
       <button
         ref={more}
         type="button"

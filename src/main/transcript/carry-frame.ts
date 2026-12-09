@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import type { ActionCard, AgentEngine, AgentQuestion, CarriedEntry, FileChange, HistoryItem, PlanStep } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
+import { isTurnChromeTool } from '@shared/tool-kind'
 
 export interface CarryText {
   text: string
@@ -34,6 +35,7 @@ const CHARS_PER_TOKEN = 4
 const CARRY_CEILING = 100_000
 const WINDOW_SHARE = 0.4
 const GAP_ROOM = 64
+const SHELL_KINDS: ReadonlySet<ActionCard['kind']> = new Set(['bash', 'read', 'search'])
 
 const carryHead = (from: AgentEngine): string =>
   `${LEAD}${ENGINE_NAME[from]}] The conversation so far ran on ${ENGINE_NAME[from]} and continues here. The user's ` +
@@ -73,7 +75,7 @@ function sectionsOf(item: HistoryItem, engine: string): Section[] {
     case 'assistant':
       return item.compact ? [] : [dataSection(engine, item.text)]
     case 'action':
-      return item.card.parentId ? [] : [actionSection(item)]
+      return item.card.parentId || isTurnChromeTool(item.card.tool) ? [] : [actionSection(item)]
     case 'plan':
       return [dataSection(`${engine} plan`, item.steps.map(stepLine).join('\n'))]
     case 'plan-decision':
@@ -123,7 +125,9 @@ function dataSection(name: string, body: string, lang = 'text'): Section {
 
 function actionSection({ card, output, diff }: ActionItem): Section {
   const name = `${card.name}: ${card.subtitle}${outcome(card)}`
-  return diff ? dataSection(name, shorten(diffText(diff), DIFF_CAP), 'diff') : dataSection(name, shorten(output, OUTPUT_CAP))
+  if (diff) return dataSection(name, shorten(diffText(diff), DIFF_CAP), 'diff')
+  const command = SHELL_KINDS.has(card.kind) && card.detail ? `$ ${shorten(card.detail, OUTPUT_CAP)}\n` : ''
+  return dataSection(name, command + shorten(output, OUTPUT_CAP))
 }
 
 function outcome(card: ActionCard): string {

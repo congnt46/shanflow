@@ -54,9 +54,11 @@ interface EscContext {
   dockHandler: boolean
 }
 
+const besideThread = (p: InWindowPlacement): boolean => p === 'dock' || p === 'bottom'
+
 function ownsEscape(c: EscContext): boolean {
   if (c.shell && c.inside && !c.shift) return false
-  if (c.placement !== 'dock') return true
+  if (!besideThread(c.placement)) return true
   return c.inside && (c.dockHandler || c.shell)
 }
 
@@ -78,7 +80,7 @@ function useShellEscape(root: React.RefObject<HTMLElement | null>, p: PlacementS
       if (!ownsEscape({ shift: e.shiftKey, inside, placement, shell: contentOwnsEscape, dockHandler: !!onDockEscape })) return
       claim(e)
       if (overlay) onClose()
-      else if (placement === 'dock') dockEscape()
+      else if (besideThread(placement)) dockEscape()
       else if (allowedModes.includes('dock')) onPlacement('dock')
       else onClose()
     }
@@ -174,7 +176,8 @@ function DockedShell({
 }): React.JSX.Element {
   const { label, title, meta, actions, focusHint, dockFocusRing, onClose, closeTitle, closeInDock = false } = p
   const full = p.placement === 'full'
-  const aside = full ? p.aside : undefined
+  const bottom = p.placement === 'bottom'
+  const aside = full || bottom ? p.aside : undefined
   const main = (
     <>
       <SurfaceHead
@@ -194,10 +197,10 @@ function DockedShell({
   return (
     <section
       ref={rootRef}
-      className={`ladder-dock${full ? ' full' : ''}${aside ? ' has-aside' : ''}${dockFocusRing ? ' has-focus-ring' : ''}${p.className ? ` ${p.className}` : ''}`}
+      className={`ladder-dock${full ? ' full' : ''}${bottom ? ' bottom' : ''}${aside ? ' has-aside' : ''}${dockFocusRing ? ' has-focus-ring' : ''}${p.className ? ` ${p.className}` : ''}`}
       data-region="panel"
       tabIndex={-1}
-      aria-label={`${label} — ${full ? 'full' : 'docked'}`}
+      aria-label={`${label} — ${full ? 'full' : bottom ? 'at the bottom' : 'docked'}`}
     >
       {aside ? (
         <>

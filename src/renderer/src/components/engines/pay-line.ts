@@ -11,8 +11,6 @@ const STATE_SHORT: Record<EngineState, string | undefined> = {
   'cant-start': 'can’t start'
 }
 
-const CHECKING = 'checking…'
-
 export const SIGNED_OUT_SHORT = STATE_SHORT['signed-out']!
 
 export function planShort(auth: EngineAuth | undefined): string | undefined {
@@ -34,7 +32,7 @@ export function planShort(auth: EngineAuth | undefined): string | undefined {
 
 export function payShort(auth: EngineAuth | undefined): string | undefined {
   if (!auth) return undefined
-  return STATE_SHORT[auth.state] ?? planShort(auth) ?? (auth.state === 'unknown' ? CHECKING : undefined)
+  return STATE_SHORT[auth.state] ?? planShort(auth)
 }
 
 export function payLong(auth: EngineAuth | undefined): string | undefined {

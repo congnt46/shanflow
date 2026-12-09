@@ -1,11 +1,12 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { useEffect, useState } from 'react'
 import { isolatedIn, sessionRoot, type Session } from '@shared/protocol'
-import { isClaudeSession, offersRemote } from '@shared/engines'
+import { isClaudeSession } from '@shared/engines'
 import { parseProviderModel } from '@shared/providers'
 import { useStore } from '../../store'
 import { asideTokens } from '../../store/aside-selectors'
 import { sessionEngineOf } from '../../store/context-window'
+import { remoteOffered } from '../../store/remote-status'
 import { useCopyFeedback } from '../lib/clipboard'
 import { lastBurnOf } from '../lib/burn'
 import { Check, IsoMark } from '../icons'
@@ -57,6 +58,7 @@ function WhereRows({ session, ctl }: { session: Session; ctl: OpenCtl }) {
   const own = !!iso
   const root = sessionRoot(session)
   const branch = useStore((s) => iso?.branch ?? session.worktree?.branch ?? s.branches[session.id])
+  const remote = useStore((s) => remoteOffered(s, session))
   const { copied, copy } = useCopyFeedback(() => root)
   return (
     <section className="dtl-sec">
@@ -74,7 +76,7 @@ function WhereRows({ session, ctl }: { session: Session; ctl: OpenCtl }) {
         </div>
       )}
       <AddedFolderRows session={session} ctl={ctl} />
-      {offersRemote(session) && <RemoteSwitch sessionId={session.id} />}
+      {remote && <RemoteSwitch sessionId={session.id} />}
     </section>
   )
 }

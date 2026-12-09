@@ -14,9 +14,6 @@ export interface ComposerKeys {
   setHi(n: (h: number) => number): void
   selectItem(i: number, complete?: boolean): void
   closeMenu(): void
-  ghostVisible: boolean
-  acceptSuggestion(): void
-  dismissSuggestion(): boolean
   history: { navHistory(dir: number): boolean; atLive(): boolean }
   undoRestore(): boolean
   sendOrQueue(): void
@@ -76,12 +73,6 @@ function undoChord(e: Press, k: ComposerKeys): boolean {
   return isCmdOrCtrl(e) && !e.shiftKey && keyLetter(e) === 'z' && k.undoRestore() && claim(e, () => {})
 }
 
-function ghostKey(e: Press, k: ComposerKeys): boolean {
-  if (!k.ghostVisible) return false
-  if ((e.key === 'Tab' || e.key === 'ArrowRight') && !e.ctrlKey && !e.metaKey && !e.altKey) return claim(e, k.acceptSuggestion)
-  return e.key === 'Escape' && k.dismissSuggestion() && claim(e, () => {})
-}
-
 function historyKey(e: Press, k: ComposerKeys): boolean {
   if (!plain(e) || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return false
   const up = e.key === 'ArrowUp'
@@ -107,7 +98,7 @@ function enterKey(e: Press, k: ComposerKeys): boolean {
   return claim(e, k.sendOrQueue)
 }
 
-const CHAIN = [undoChord, pickerKey, ghostKey, historyKey, scrollThread, enterKey]
+const CHAIN = [undoChord, pickerKey, historyKey, scrollThread, enterKey]
 
 export function composerKey(e: Press, k: ComposerKeys): void {
   for (const run of CHAIN) if (run(e, k)) return

@@ -4,9 +4,7 @@ import { SearchIndex } from '../../search/search-index'
 import type { HandlerContext, HandlersFor } from '../handler-context'
 
 const inScope = (s: Session, scope?: SearchScope): boolean =>
-  scope?.sessionId
-    ? s.id === scope.sessionId
-    : !scope?.projectIds?.length || scope.projectIds.includes(s.projectId)
+  !scope?.projectIds?.length || scope.projectIds.includes(s.projectId)
 
 export function searchHandlers(ctx: HandlerContext): HandlersFor<'searchSessions' | 'warmSearch'> {
   const index = new SearchIndex((sessionId) => ctx.manager.reads.getHistory(sessionId))

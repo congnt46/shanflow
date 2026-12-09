@@ -5,6 +5,7 @@ import { isComposing, isEditableTarget } from '../components/lib/keyboard'
 import { trace } from '../components/lib/trace'
 import { inlineContent, renderedKind, type RenderedKind } from './FileBody'
 import { useFileFind, type FileFind } from './fileFind'
+import { useFileStale } from './useFileStale'
 
 const log = trace('fileviewer')
 
@@ -44,6 +45,8 @@ export interface FileReader {
   wrap: boolean
   toggleWrap: () => void
   canWrap: boolean
+  stale: boolean
+  reload: () => void
 }
 
 export function useFileReader(
@@ -84,6 +87,15 @@ export function useFileReader(
     }
   }, [path, line, handed])
 
+  const watch = useFileStale(handed ? undefined : path)
+  const reload = (): void => {
+    watch.clear()
+    window.api
+      .readFile(path)
+      .then((c) => setContent((prev) => (prev?.path === c.path ? c : prev)))
+      .catch((err) => log.error('glance-reload', { path, err: String(err) }))
+  }
+
   const rk = renderedKind(content, path)
   const isHtml = rk === 'html'
 
@@ -109,6 +121,8 @@ export function useFileReader(
     bodyRef,
     wrap,
     toggleWrap: () => setWrapPick(!wrap),
-    canWrap: isCode || (rk === 'markdown' && raw)
+    canWrap: isCode || (rk === 'markdown' && raw),
+    stale: watch.stale,
+    reload
   }
 }

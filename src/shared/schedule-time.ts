@@ -18,6 +18,7 @@ export const MIN_INTERVAL_MIN = 5
 export const REPEAT_LIFETIME_MS = 7 * 24 * 3_600_000
 export const CATCH_UP_WINDOW_MS = 7 * 24 * 3_600_000
 export const LOOP_DEFAULT_MIN = 10
+export const UNATTENDED_WAIT_MS = 45 * 60_000
 
 const MINUTE_MS = 60_000
 const DAY_MS = 24 * 3_600_000

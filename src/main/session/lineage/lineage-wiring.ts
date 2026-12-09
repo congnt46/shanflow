@@ -73,5 +73,6 @@ export function buildLineage(deps: LineageDeps): Lineage {
 function subscribeReporter(events: TurnEvents, reporter: ChildReporter): void {
   events.on('turnEnded', (id, facts, { compact }) => reporter.onTurnEnded(id, facts, compact))
   events.on('sessionStatus', (id, s) => reporter.onStatus(id, s))
+  events.on('parkedReplyEnded', (id) => reporter.onParkedReply(id))
   events.on('warmthChanged', () => reporter.onWarmth())
 }

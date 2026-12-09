@@ -7,6 +7,7 @@ import { cardAsk } from '../../lib/presence'
 import { isComputerCard } from '../gates/computer-copy'
 import { sameScope } from '../../../store/tool-scope'
 import { sessionStatus } from '../../../store/session-status'
+import { latestPlanItem } from '../../../store/thread-reconcile'
 import type { SessionTask, ThreadItem } from '../../../store'
 import type { State } from '../../../store/types'
 import type { BandState } from './Band'
@@ -35,9 +36,12 @@ const commandRun = (s: State, sid: string): boolean =>
   !!s.runPhase[sid]?.clearingContext || !!s.runPhase[sid]?.awaitingCompact
 
 export const planLineUp = (s: State, sid: string): boolean =>
-  !commandRun(s, sid) &&
-  !s.runMeta[sid]?.idleCompact &&
-  (!!s.runMeta[sid] || selectLiveBackground(s.tasks[sid], 0)[0] > 0)
+  !commandRun(s, sid) && !s.runMeta[sid]?.idleCompact && (!!s.runMeta[sid] || backgroundRuns(s, sid))
+
+const backgroundRuns = (s: State, sid: string): boolean => selectLiveBackground(s.tasks[sid], 0)[0] > 0
+
+export const shownPlanItem = (s: State, sid: string): ReturnType<typeof latestPlanItem> =>
+  latestPlanItem(s.threads[sid] ?? [], backgroundRuns(s, sid))
 
 const API_STALL_MS = 15_000
 const BG_HANDOFF_GRACE_MS = 8_000

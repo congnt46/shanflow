@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
+import { UNATTENDED_WAIT_MS } from '@shared/schedule-time'
 import type { GateDeadlines } from '../gates/pending-gate'
 
 export class UnattendedSessions implements GateDeadlines {
   private readonly sessions = new Map<string, boolean>()
 
-  public constructor(private readonly deadlineMs = 45 * 60_000) {}
+  public constructor(private readonly deadlineMs = UNATTENDED_WAIT_MS) {}
 
   public mark(sessionId: string): void {
     this.sessions.set(sessionId, false)

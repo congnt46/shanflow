@@ -11,6 +11,7 @@ import { copyText } from '../lib/clipboard'
 import { assistantText } from '../thread/blocks'
 import { subAgentParentId } from '../thread/units'
 import { changesShownAt } from '../../store/slices/changes-place'
+import { activeRemoteOffered } from '../../store/remote-status'
 import { availableRungs } from './effort-rungs'
 import { CLI_SCREEN_COMMANDS } from './cli-screen-commands'
 import { fastOffered, toggleFast } from './fast-mode'
@@ -37,13 +38,14 @@ export interface AppCommand {
   newView: boolean
   when?: (s: AppState) => boolean
   run?: (ctx: AppCommandCtx, arg: string) => void
+  argToEngine?: readonly AgentEngine[]
 }
 
 const ALL: readonly AgentEngine[] = ENGINE_IDS
 const CLAUDE: readonly AgentEngine[] = ['claude']
 const PLANS: readonly AgentEngine[] = enginesWith((c) => c.modes.includes('plan'))
 const EFFORTS: readonly AgentEngine[] = enginesWith((c) => c.efforts.length > 0)
-const LISTS: readonly AgentEngine[] = enginesWith((c) => c.lists !== 'none')
+const MCP: readonly AgentEngine[] = enginesWith((c) => c.mcp !== 'none')
 const REMOTE: readonly AgentEngine[] = enginesWith((c) => c.remote !== false)
 
 const command = (id: string) => (): void => void runCommand(id)
@@ -171,7 +173,7 @@ export const APP_COMMANDS: AppCommand[] = [
   { name: 'fast', description: 'Fast mode on or off', engines: ALL, newView: true, when: fastOffered, run: toggleFastMode },
   { name: 'output-style', description: 'Output style', argumentHint: '[name]', engines: CLAUDE, newView: true, run: pickStyle },
   { name: 'permissions', aliases: ['allowed-tools'], description: 'Permission rules', engines: ALL, newView: true, run: settings('projpermissions') },
-  { name: 'mcp', description: 'MCP servers', engines: LISTS, newView: false, run: ({ s, sessionId }) => s.openMcp({ mode: 'roster', sessionId: sessionId! }) },
+  { name: 'mcp', description: 'MCP servers', engines: MCP, newView: false, run: ({ s, sessionId }) => s.openMcp({ mode: 'roster', sessionId: sessionId! }) },
   { name: 'context', description: 'Context usage', engines: ALL, newView: false, run: ({ s }) => s.openContextPanel() },
   { name: 'usage', aliases: ['cost', 'stats'], description: 'Usage and limits', engines: ALL, newView: true, run: showUsage },
   { name: 'status', description: 'Session details', engines: ALL, newView: false, run: command('rail.details') },
@@ -182,14 +184,14 @@ export const APP_COMMANDS: AppCommand[] = [
   { name: 'rewind', aliases: ['undo', 'checkpoint'], description: 'Rewind to the last prompt', engines: ALL, newView: false, run: rewindLast },
   { name: 'export', description: 'Save as Markdown', engines: ALL, newView: false, run: ({ s, sessionId }) => void s.exportSession(sessionId!) },
   { name: 'resume', aliases: ['continue'], description: 'Find a past session', engines: ALL, newView: true, run: ({ s }) => s.openHistory() },
-  { name: 'skills', description: 'Skills', engines: LISTS, newView: true, run: openSkills },
+  { name: 'skills', description: 'Skills', engines: ALL, newView: true, run: openSkills, argToEngine: ['antigravity'] },
   { name: 'agents', aliases: ['hooks'], description: 'Commands, agents and hooks', engines: CLAUDE, newView: true, run: settings('projtools') },
   { name: 'memory', description: 'Project instructions', engines: ALL, newView: true, run: settings('projinstructions') },
   { name: 'diff', description: 'Review changes', engines: ALL, newView: false, run: showChanges },
   { name: 'review', description: 'Code review', engines: ALL, newView: false, run: ({ s }) => s.requestComposer('review') },
   { name: 'copy', description: 'Copy the last answer', engines: ALL, newView: false, run: copyLastAnswer },
-  { name: 'plugin', aliases: ['plugins', 'marketplace'], description: 'Plugins', engines: LISTS, newView: true, run: ({ s, engine, sessionId }) => s.openPlugins({ engine, ...(sessionId ? { sessionId } : {}) }) },
-  { name: 'remote-control', aliases: ['rc'], description: 'Remote control', engines: REMOTE, newView: false, run: ({ s }) => s.openRemoteControl() },
+  { name: 'plugin', aliases: ['plugins', 'marketplace'], description: 'Plugins', engines: ALL, newView: true, run: ({ s, engine, sessionId }) => s.openPlugins({ engine, ...(sessionId ? { sessionId } : {}) }) },
+  { name: 'remote-control', aliases: ['rc'], description: 'Remote control', engines: REMOTE, newView: false, when: activeRemoteOffered, run: ({ s }) => s.openRemoteControl() },
   { name: 'tasks', aliases: ['bashes'], description: 'Background tasks', engines: ALL, newView: false, run: ({ s }) => s.focusBackgroundTasks() },
   { name: 'workflows', description: 'The current workflow run', engines: CLAUDE, newView: false, run: ({ s, sessionId }) => openWorkflow(s, sessionId!) },
   { name: 'help', aliases: ['keybindings'], description: 'Keyboard shortcuts', engines: ALL, newView: true, run: command('shortcuts') },
@@ -256,8 +258,9 @@ export function runTyped(
   const m = /^\/(\S+)(?:\s+([\s\S]*))?$/.exec(typed.trim())
   const app = m ? findAppCommand(m[1]!, engine, true) : undefined
   if (!app?.run) return undefined
-  if (!inSession && !app.newView) return app
   const arg = (m?.[2] ?? '').trim()
+  if (arg && app.argToEngine?.includes(engine)) return undefined
+  if (!inSession && !app.newView) return app
   clear(!app.argumentHint && !!arg)
   runApp(app, engine, arg)
   return app

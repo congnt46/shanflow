@@ -9,7 +9,7 @@ export function useEngineSkills(open: boolean, newView?: NewView) {
   const sessionId = useStore((s) => s.activeId)
   const sessionOwn = useStore((s) => {
     const session = s.sessions.find((x) => x.id === s.activeId)
-    return session && capsOf(sessionEngine(session)).lists === 'engine' ? sessionEngine(session) : undefined
+    return session && capsOf(sessionEngine(session)).skills === 'engine' ? sessionEngine(session) : undefined
   })
   const engine = newView?.engine ?? sessionOwn
   const scope: EngineScope | undefined = newView ? { engine: newView.engine, projectId: newView.projectId } : sessionOwn && sessionId ? sessionId : undefined

@@ -10,7 +10,7 @@ import { endRunPatch } from '../run-end'
 import { sessionEngineOf } from '../context-window'
 import { patchPhase } from '../run-phase'
 import { without } from '../session-sweep'
-import { workAnchors } from '../thread-reconcile'
+import { endPlans, workAnchors } from '../thread-reconcile'
 import type { State } from '../types'
 
 const evlog = trace('event')
@@ -27,11 +27,6 @@ export function afterIdle(get: StoreGet, sid: string, before: State): void {
     evlog('compaction.settled', { sid, reload: get().activeId === sid })
     reloadCompacted(get, sid)
   } else if (get().historyState[sid] === 'owed') get().reloadHistory(sid)
-  const view = get().queueView[sid]
-  const ownPending = !!view && !view.paused && view.items.some((it) => it.kind === 'own')
-  if (before.runPhase[sid]?.suggestOnIdle && !ownPending && get().promptSuggest && get().activeId === sid) {
-    get().loadSuggestion(sid)
-  }
 }
 
 function dropAbandonedPlan(s: State, sid: string): Partial<State> {
@@ -47,6 +42,12 @@ function stopPlan(s: State, sid: string): Partial<State> {
   if (plan?.role !== 'plan' || !plan.steps.some((p) => p.status === 'in-progress')) return s
   const steps = plan.steps.map((p) => (p.status === 'in-progress' ? { ...p, status: 'pending' as const } : p))
   return { threads: { ...s.threads, [sid]: items.with(at, { ...plan, steps }) } }
+}
+
+function endTurnPlan(s: State, sid: string): Partial<State> {
+  const items = s.threads[sid]
+  const ended = items && endPlans(items, false)
+  return ended === items ? s : { threads: { ...s.threads, [sid]: ended! } }
 }
 
 export const terminalEvents: EventHandlers<
@@ -79,6 +80,7 @@ export const terminalEvents: EventHandlers<
       get().refreshUsage(sid)
       return
     }
+    set((s) => endTurnPlan(s, sid))
     if (get().activeId !== sid) set((s) => ({ unseen: { ...s.unseen, [sid]: true } }))
     if (get().activeId === sid) get().loadChanges(sid)
     if (get().runPhase[sid]?.awaitingCompact) {
@@ -87,7 +89,7 @@ export const terminalEvents: EventHandlers<
       reloadCompacted(get, sid)
     }
     if (e.checkpointUuid) stampAnchor(set, sid, e.turnId, e.checkpointUuid)
-    set((s) => patchPhase(s, sid, { suggestOnIdle: true, turnDone: true }))
+    set((s) => patchPhase(s, sid, { turnDone: true }))
   },
 
   'turn.work': (set, _get, e) => {

@@ -45,8 +45,8 @@ export function activateRail(s: AppState, id: RailTarget): void {
 }
 
 export function railName(id: RailTool, count?: number, failed?: boolean): string {
-  if (count) return `${RAIL_LABEL[id]} ${count}`
-  return failed ? `${RAIL_LABEL[id]} · run failed` : RAIL_LABEL[id]
+  const name = count ? `${RAIL_LABEL[id]} ${count}` : RAIL_LABEL[id]
+  return failed ? `${name} · run failed` : name
 }
 
 const slotId = (id: RailTool): string => `rail.slot${RAIL_ORDER.indexOf(id) + 1}`

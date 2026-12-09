@@ -11,6 +11,6 @@ export function useFilesPlacement(): (m: PlacementMode) => void {
   const openFilesWindow = useStore((s) => s.openFilesWindow)
   return (m) => {
     if (m === 'window') openFilesWindow()
-    else if (m !== 'popover') placeFiles(m)
+    else if (m !== 'popover' && m !== 'bottom') placeFiles(m)
   }
 }

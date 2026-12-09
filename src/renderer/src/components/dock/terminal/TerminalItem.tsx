@@ -1,16 +1,16 @@
 // Copyright (c) 2026 Mai Hữu Lợi. Licensed under PolyForm Strict 1.0.0.
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
-import type { InAppPlacement, TerminalInfo } from '@shared/protocol'
+import type { TerminalInfo } from '@shared/protocol'
 import { useStore } from '../../../store'
-import { overlayAbove } from '../../../store/surface-ladder'
-import { PlacementShell } from '../../lib/placement/PlacementShell'
+import type { InWindowPlacement } from '../../lib/placement/mode'
+import { Facts } from '../../lib/FactDot'
 import { useKill } from './KillConfirm'
-import { termHandle } from './termHosts'
+import { exitLabel, termHandle } from './termHosts'
 import { TermFind } from './TermFind'
-import { TermStopButton, TermTitle } from './TermTitle'
 import { TermViewActions } from './TermViewActions'
-import { HEAD_MARK, HeadButton, ItemHead } from './ItemHead'
-import { focusComposer, TERMINAL_MODES } from './terminalTool'
+import { HEAD_MARK, HeadButton } from './ItemHead'
+import { TermItemShell } from './TermItemShell'
+import { WorktreeTag } from './WorktreeTag'
 
 const TermViewport = lazy(() => import('./TermViewport').then((m) => ({ default: m.TermViewport })))
 
@@ -48,45 +48,50 @@ function InAppViewActions({ info }: { info: TerminalInfo }): React.JSX.Element {
   )
 }
 
-export function TerminalItem({ placement, info, aside }: { placement: InAppPlacement; info: TerminalInfo; aside?: ReactNode }): React.JSX.Element {
-  const renameTerminal = useStore((s) => s.renameTerminal)
-  const placeTerminal = useStore((s) => s.placeTerminal)
-  const backToTermList = useStore((s) => s.backToTermList)
-  const closeTerminalTool = useStore((s) => s.closeTerminalTool)
+export function TerminalItem({
+  placement,
+  wide,
+  info,
+  aside
+}: {
+  placement: InWindowPlacement
+  wide: boolean
+  info: TerminalInfo
+  aside?: ReactNode
+}): React.JSX.Element {
   const kill = useKill(info)
   const stage = useRef<HTMLDivElement>(null)
+  const { exit } = info
+  const crashed = exit?.code != null && exit.code !== 0
 
   return (
-    <PlacementShell
-      overlayAbove={() => kill.asking || overlayAbove(useStore.getState())}
-      className={info.exit ? 'term-detail exited' : 'term-detail'}
+    <TermItemShell
       placement={placement}
-      allowedModes={TERMINAL_MODES}
-      onPlacement={placeTerminal}
-      widthTool="terminal"
-      label="Terminal"
-      title={null}
-      itemHead={
-        <ItemHead
-          buttons={
-            <>
-              {!info.exit && <TermStopButton terminalId={info.terminalId} />}
-              <HeadButton label={info.exit ? 'Remove' : 'Kill terminal'} last onClick={() => void kill.ask()}>
-                {HEAD_MARK.trash}
-              </HeadButton>
-            </>
-          }
-        >
-          <TermTitle info={info} onRename={(name) => renameTerminal(info.projectId, info.terminalId, name)} />
-        </ItemHead>
+      wide={wide}
+      aside={aside}
+      className={exit ? 'exited' : ''}
+      shell
+      asking={kill.asking}
+      name={
+        <span className="nm">
+          <span className="pname">{info.name}</span>
+          <WorktreeTag name={info.worktree} bare={info.worktree === info.name} />
+        </span>
       }
-      dockFocusRing
-      onDockEscape={focusComposer}
-      contentOwnsEscape
-      {...(placement === 'full' ? { aside } : { backLabel: 'Terminal', backTitle: 'Back to Terminal', onBack: backToTermList })}
-      closeInDock
-      onClose={closeTerminalTool}
-      closeTitle="Close"
+      state={
+        exit && (
+          <span className={`exit-tag${crashed ? ' crash' : ''}`}>
+            <Facts text={exitLabel(exit.code)} />
+          </span>
+        )
+      }
+      buttons={
+        exit && (
+          <HeadButton label="Remove" last onClick={() => void kill.ask()}>
+            {HEAD_MARK.trash}
+          </HeadButton>
+        )
+      }
     >
       <div className="term-stage" ref={stage}>
         <Suspense fallback={<div className="term-view" />}>
@@ -96,6 +101,6 @@ export function TerminalItem({ placement, info, aside }: { placement: InAppPlace
         <InAppViewActions info={info} />
       </div>
       {kill.sheet}
-    </PlacementShell>
+    </TermItemShell>
   )
 }

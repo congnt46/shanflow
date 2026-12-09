@@ -8,6 +8,7 @@ import { logger } from '../platform/logger'
 import { isDev, openLinksExternally, quitOnCtrlQ, sharedWindowOptions } from './window-shared'
 import { CrashLoopTracker, memoryNote, pickRendererMemory, type RendererMemory } from './web-containment'
 import { LiveTaskLedger } from './live-task-ledger'
+import { OpenGateLedger } from './open-gate-ledger'
 import { routeAppCommands } from '../menu/app-command'
 
 const rlog = logger('renderer')
@@ -31,15 +32,17 @@ const emitGate = new EmitGate(
 )
 
 const liveTasks = new LiveTaskLedger()
+const openGates = new OpenGateLedger()
 
 export function emit(event: AgentEvent): void {
   attention.observe(event)
   liveTasks.observe(event)
+  openGates.observe(event)
   emitGate.emit(event)
 }
 
 export function markRendererReady(): void {
-  emitGate.markReady(liveTasks.snapshot())
+  emitGate.markReady([...liveTasks.snapshot(), ...openGates.snapshot()])
   hooks.onRendererReady()
 }
 

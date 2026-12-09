@@ -91,36 +91,6 @@
     animation: restored-fade 1.2s ease-in forwards !important;
   }
 }
-.cghost {
-  position: absolute;
-  top: 14px;
-  left: 16px;
-  right: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-read);
-  line-height: 1.5;
-  color: var(--text-3);
-  pointer-events: none;
-  user-select: none;
-}
-.cghost-text {
-  -webkit-font-smoothing: auto;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.cghost-key {
-  flex: none;
-  font-size: var(--fs-body);
-  line-height: 1;
-  padding: 3px 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--r-1);
-  color: var(--text-3);
-  background: var(--composer-fill);
-}
 .ctext::-webkit-scrollbar {
   width: 6px;
 }
@@ -816,6 +786,9 @@
   text-align: left;
 }
 .cap-row .cap-hit:disabled {
+  cursor: default;
+}
+.cap-row.fixed .cap-hit {
   cursor: default;
 }
 .cap-row:has(.cap-hit:disabled):hover {

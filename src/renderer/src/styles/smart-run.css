@@ -299,20 +299,6 @@
 .srun-prose :is(ul, ol) {
   padding-left: 1.3em;
 }
-.srun .pane.agent {
-  --night-bg: var(--term-bg);
-  --night-text: var(--term-text);
-  --night-text-2: var(--term-text-2);
-  --night-text-3: var(--term-text-3);
-  --night-rule: var(--term-rule);
-}
-html[data-theme='light'] .srun .srun-prose .code-block {
-  --term-bg: var(--night-bg);
-  --term-text: var(--night-text);
-  --term-text-2: var(--night-text-2);
-  --term-text-3: var(--night-text-3);
-  --term-rule: var(--night-rule);
-}
 .srun .srun-prose pre {
   margin: 0;
   background: var(--term-bg);

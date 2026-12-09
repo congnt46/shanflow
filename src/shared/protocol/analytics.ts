@@ -220,6 +220,7 @@ export const usageFilterKey = (f: UsageFilters = {}): string =>
 
 export interface AnalyticsApi {
   getPlanUsage(): Promise<PlanUsage | null>
+  getSavedPlanUsage(): Promise<PlanUsage | null>
   getPlanUsageHistory(): Promise<PlanUsageSample[]>
   getContextStats(filters?: ContextFilters): Promise<ContextStats>
   getUsageStats(filters?: UsageFilters): Promise<UsageStats>

@@ -80,7 +80,6 @@ export interface AppSettings extends EngineSettings, DisplaySettings {
   model: ModelId
   permissionMode: PermissionMode
   thinking: ThinkingMode
-  promptSuggest: boolean
   suggestNextSteps?: boolean
   notifyOnNeedsYou: boolean
   notifyOnTurnEnd: boolean
@@ -138,7 +137,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   model: DEFAULT_MODEL,
   permissionMode: 'auto',
   thinking: 'high',
-  promptSuggest: true,
   suggestNextSteps: true,
   thinkingDisplay: 'hidden',
   notifyOnNeedsYou: true,

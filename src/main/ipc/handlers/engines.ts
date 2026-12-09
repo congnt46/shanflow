@@ -87,7 +87,7 @@ export function engineHandlers(ctx: HandlerContext): HandlersFor<EngineCommand |
     ...pluginHandlers(ctx),
     getEngineAuth: (engine, recheck) => requireExternalEngine(ctx, engine).auth(recheck),
     getClaudeAuth: () => ctx.claudeAuth(),
-    getClaudeSignIn: () => ctx.claudeSignIn.status(),
+    getClaudeSignIn: (recheck) => ctx.claudeSignIn.status(recheck),
     signOutClaude: () => ctx.claudeSignIn.signOut(),
     startClaudeConsoleSignIn: () => ctx.claudeSignIn.startConsole(),
     claudeSignInLink: async () => ctx.claudeSignIn.link(),

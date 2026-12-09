@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import type { PluginOffer, PluginView } from '@shared/protocol'
 import { ENGINE_NAME } from '@shared/codex'
+import { capsOf } from '@shared/engines'
 import { useStore } from '../../store'
 import type { PluginsTarget } from '../../store/slices/plugins'
 import { Close, ENGINE_MARK } from '../icons'
@@ -65,7 +66,7 @@ function Plugins({ target, projectId }: { target: PluginsTarget; projectId: stri
     )
 
   const openServer =
-    sessionId || engine === 'claude'
+    capsOf(engine).mcp !== 'none' && (sessionId || engine === 'claude')
       ? (p: PluginView, server: string): void => {
           close()
           openMcp({ mode: 'roster', ...(sessionId ? { sessionId } : {}), focus: engine === 'claude' ? `plugin:${p.name}:${server}` : server })

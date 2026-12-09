@@ -47,6 +47,7 @@ export function useDockGeometry(dockShown: boolean): DockGeometry {
   const panelW = `max(${PANEL_FLOOR_PX}px, min(${chosenPanelW}, calc(100% - var(--main-left, 0px) - var(--dock-rail-w) - 480px)))`
   const dockW = dockShown ? dockWidth(dockCollapsed && !panelForcedOpen, away) : null
   const dockTrack = sideHidden ? null : dockW
-  const classes = `${folded ? ' rail-folded' : ''}${sideHidden ? ' side-hidden' : ''}${away ? ' rail-auto' : ''}${floatHeld ? ' rail-held' : ''}`
+  const railCol = dockW === 'var(--dock-rail-w)' && !sideHidden
+  const classes = `${folded ? ' rail-folded' : ''}${sideHidden ? ' side-hidden' : ''}${away ? ' rail-auto' : ''}${floatHeld ? ' rail-held' : ''}${railCol ? ' rail-col' : ''}`
   return { panelW, dockW, dockTrack, gridTrack: floatHeld ? null : dockTrack, classes }
 }

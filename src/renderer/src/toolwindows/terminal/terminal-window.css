@@ -8,6 +8,10 @@
   min-height: 0;
   display: grid;
   grid-template-columns: var(--term-col-w) minmax(0, 1fr);
+  position: relative;
+}
+.drag-edge.tw-col-edge {
+  left: calc(var(--term-col-w) - 4px);
 }
 .tw-list.t-list {
   min-height: 0;

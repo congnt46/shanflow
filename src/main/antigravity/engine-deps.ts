@@ -6,6 +6,7 @@ import type { AgyProfile } from './acp/agy-profile'
 import type { AcpAuthDeps } from './acp/auth'
 import type { FileExists } from './acp/locate'
 import type { SpawnAgy } from './acp/process'
+import type { AcpRemoteDeps } from './acp/remote'
 import type { AcpRunDeps } from './acp/run'
 import type { AcpSessionsDeps } from './acp/sessions'
 
@@ -16,6 +17,7 @@ export interface AcpOverrides {
   sessions?: Partial<AcpSessionsDeps> | undefined
   run?: Partial<AcpRunDeps> | undefined
   auth?: Partial<AcpAuthDeps> | undefined
+  remote?: Pick<AcpRemoteDeps, 'commandMs'> | undefined
 }
 
 export interface AntigravityEngineDeps {
