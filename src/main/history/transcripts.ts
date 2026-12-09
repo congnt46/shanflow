@@ -93,6 +93,8 @@ export function flushTranscriptScans(): void {
   scanner.flush()
 }
 
+const ARCHIVED_PREFIX = /^\[archived\]\s*/i
+
 export function discoverSessions(projectPath: string): DiscoveredSession[] {
   const dir = projectDir(projectPath)
   const files = transcriptNames(dir)
@@ -112,7 +114,9 @@ export function discoverSessions(projectPath: string): DiscoveredSession[] {
     const info = scanner.info(full, stat)
     const agentSessionId = f.replace(/\.jsonl$/, '')
     const rename = renames.get(agentSessionId)
-    const title = info.customTitle || rename || info.aiTitle || info.firstPrompt
+    const raw = info.customTitle || rename || info.aiTitle || info.firstPrompt
+    const archived = raw !== undefined && ARCHIVED_PREFIX.test(raw)
+    const title = archived ? raw.replace(ARCHIVED_PREFIX, '') : raw
     if (info.isSubAgent || !info.hasContent || !title) continue
 
     out.push({
@@ -120,7 +124,8 @@ export function discoverSessions(projectPath: string): DiscoveredSession[] {
       title,
       lastActiveAt: stat.mtimeMs,
       createdAt: stat.birthtimeMs || stat.mtimeMs,
-      renamed: info.customTitle !== undefined || rename !== undefined
+      renamed: info.customTitle !== undefined || rename !== undefined,
+      ...(archived && { archived })
     })
   }
   return out.sort((a, b) => b.lastActiveAt - a.lastActiveAt)

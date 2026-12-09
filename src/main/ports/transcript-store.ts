@@ -10,13 +10,13 @@ export interface DiscoveredSession {
   lastActiveAt: number
   createdAt: number
   renamed: boolean
+  /** Archived on the engine's side; only reconciles sessions already known locally. */
+  archived?: boolean | undefined
 }
 
 export interface ExternalSession extends DiscoveredSession {
   engine: AgentEngine
   model?: string | undefined
-  /** Archived on the engine's side; only reconciles sessions already known locally. */
-  archived?: boolean | undefined
 }
 
 export type ForkFate = { kind: 'forked'; agentSessionId: string } | { kind: 'fresh' }
